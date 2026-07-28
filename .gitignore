@@ -2,6 +2,8 @@
 !/.gitignore
 !/notify-me/
 !/notify-me/**
+!/notion-change-log/
+!/notion-change-log/**
 !/yicheng-coding-style/
 !/yicheng-coding-style/**
 
