@@ -1,0 +1,10 @@
+*
+!/.gitignore
+!/notify-me/
+!/notify-me/**
+!/yicheng-coding-style/
+!/yicheng-coding-style/**
+
+/notify-me/notify_me.local.json
+**/__pycache__/
+*.py[cod]

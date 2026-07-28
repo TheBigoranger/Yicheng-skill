@@ -1,0 +1,13 @@
+interface:
+  display_name: "Notify Me"
+  short_description: "Send notifications and collect user feedback"
+  default_prompt: "Use $notify-me to send a notification and collect my response."
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "notify_me"
+      description: "Local desktop, Telegram, and tracked email notification tools"
+
+policy:
+  allow_implicit_invocation: true
