@@ -1,0 +1,7 @@
+interface:
+  display_name: "Yicheng Writing Style"
+  short_description: "Draft research prose with preferred TeX conventions"
+  default_prompt: "Use $yicheng-writing-style to draft or revise this English research text and follow my preferred TeX conventions."
+
+policy:
+  allow_implicit_invocation: true

@@ -8,6 +8,8 @@
 !/yicheng-coding-style/**
 !/lecpdf-to-ada-tex/
 !/lecpdf-to-ada-tex/**
+!/yicheng-writing-style/
+!/yicheng-writing-style/**
 
 /notify-me/notify_me.local.json
 **/__pycache__/

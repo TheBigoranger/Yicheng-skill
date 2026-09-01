@@ -1,0 +1,113 @@
+% Yicheng's preferred TeX template.
+% Inspect the target document first. Reuse only compatible parts of this template.
+% Every label uses the form \label{type: descriptive key}, with one space after the colon.
+% Examples: \label{eq: LTI system}, \label{fig: system architecture},
+% \label{tab: numerical results}, and \label{sec: Introduction}.
+% Write every matrix transpose with ^\top.
+% Stack vectors and matrices with bmatrix or explicit brackets; do not define \col.
+% Use ordinary italic symbols and reserve \mathscr for name collisions; do not use \mathsf.
+% Contents: packages, cross-references, mathematical helpers, algorithm helpers,
+% TikZ helpers, theorem definitions, and a minimal label/reference example.
+\documentclass{article}
+
+% Layout and core mathematics
+\usepackage[a4paper,scale=0.85]{geometry}
+\usepackage{amsfonts}
+\usepackage{mathrsfs}
+\usepackage{mathtools}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{amsopn}
+\usepackage{amssymb}
+
+% Figures, tables, algorithms, and drawing
+\usepackage{caption}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{tabularx}
+\usepackage{makecell}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage{xparse}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows,chains,calc,positioning,quotes,fit,arrows.meta}
+
+% Cross-references: load cleveref after hyperref.
+\usepackage[colorlinks,linkcolor=blue,anchorcolor=blue,citecolor=red]{hyperref}
+\usepackage{cleveref}
+\crefname{equation}{}{}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{figure}{Fig}{Figs}
+\crefname{proposition}{Proposition}{Propositions}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{theorem}{Theorem}{Theorems}
+
+% Common mathematical operators and helper commands
+\DeclareMathOperator{\diag}{diag}
+\newcommand{\degree}{^\circ}
+\newcommand{\myvec}{\overrightarrow}
+\newcommand{\sat}{\operatorname{sat}}
+\newcommand{\rank}{\operatorname{rank}}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\newcommand{\red}{\color{red}}
+\newcommand{\blue}{\color{blue}}
+\newcommand{\scalemath}[2]{\scalebox{#1}{\mbox{\ensuremath{\displaystyle #2}}}}
+\newlength{\bracewidth}
+\newcommand{\myunderbrace}[2]{\settowidth{\bracewidth}{$#1$}#1\hspace*{-\bracewidth}\smash{\underbrace{\makebox{\phantom{$#1$}}}_{#2}}}
+\newcommand{\myoverbrace}[2]{\settowidth{\bracewidth}{$#1$}#1\hspace*{-\bracewidth}\smash{\overbrace{\makebox{\phantom{$#1$}}}^{#2}}}
+\NewDocumentCommand{\boxedPage}{O{\linewidth} m}{\begin{center}\fbox{\begin{minipage}{#1}#2\end{minipage}}\end{center}}
+\newcommand{\svdots}{\raisebox{3pt}{\scalebox{.75}{$\vdots$}}}
+\DeclareUnicodeCharacter{221E}{\ensuremath{\infty}}
+\newenvironment{allowbreaks}{\mathcode`\,="213B}{}
+\newenvironment{proofoutline}{\paragraph*{Proof (Outline)}}{\hfill$\blacksquare$}
+% The source conference template marks its \sddots command as nonworking, so it is omitted here.
+
+% Common algorithm helpers
+\algnewcommand{\Inputs}[1]{\State \textbf{inputs:}\Statex \qquad\hspace*{\algorithmicindent}{\raggedright #1}}
+\algnewcommand{\Initialize}[1]{\State \textbf{initialize:}\Statex \hspace*{\algorithmicindent}{\raggedright #1}}
+\algnewcommand{\LineComment}[2]{\Statex #1 \(\triangleright\) #2}
+
+% Common TikZ styles
+\newlength{\mywidth}
+\setlength{\mywidth}{1cm}
+\tikzset{block/.style={draw,rectangle,minimum height=3em,minimum width=3em},sum/.style={draw,circle,node distance=1\mywidth},input/.style={coordinate},output/.style={coordinate},pinstyle/.style={pin edge={to-,thin,black}}}
+
+% Preferred theorem style from the personal article and conference templates
+\newtheoremstyle{ieeeconf}{0pt}{0pt}{\normalfont}{\parindent}{\itshape}{:}{ }{\thmname{#1} \thmnumber{#2}\thmnote{ (#3)}}
+\theoremstyle{ieeeconf}
+\newtheorem{proposition}{Proposition}
+\newtheorem{assumption}{Assumption}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+\newtheorem{corollary}{Corollary}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{conjecture}{Conjecture}
+
+\title{Title}
+\author{Yicheng Xu}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Example}
+\label{sec: Example}
+
+The continuous-time LTI system is given by \cref{eq: LTI system}.
+\begin{equation}
+  \dot{x}(t)=Ax(t)+Bu(t).
+  \label{eq: LTI system}
+\end{equation}
+
+\begin{gather*}
+  y(t)=Cx(t), \qquad A^\top P+PA\prec0.
+\end{gather*}
+
+\end{document}
