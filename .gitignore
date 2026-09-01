@@ -6,6 +6,8 @@
 !/notion-change-log/**
 !/yicheng-coding-style/
 !/yicheng-coding-style/**
+!/lecpdf-to-ada-tex/
+!/lecpdf-to-ada-tex/**
 
 /notify-me/notify_me.local.json
 **/__pycache__/
