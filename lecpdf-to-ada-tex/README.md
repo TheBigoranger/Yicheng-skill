@@ -11,6 +11,7 @@ It is designed for:
 - lecture PDF to LaTeX conversion;
 - ADA-friendly course notes;
 - semantic reconstruction of text, math, figures, and ALT captions;
+- tagged PDF headings even when the source page has no visible title;
 - staged verification before stopping for user review.
 
 ## Structure

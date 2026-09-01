@@ -133,6 +133,7 @@ Do not overwrite the original input PDF.
 - Do not delete `pages/`, `pics/`, `.tex`, `.pdf`, build logs, source info, content plan, or review reports.
 - Data tables must declare PDF header rows with `\tagpdfsetup{table/header-rows={...}}`. Do not leave `tabular` cells as untagged `TD` only.
 - Do not use `tabular` for label/value layout (contact blocks, logistics). Use a `description` or other list. If a layout `tabular` is unavoidable, set `\tagpdfsetup{table/tagging=presentation}` for that table only.
+- The generated `.tex` must contain at least one real `\section{...}`. PDF metadata `pdftitle` is not a heading. Accessibility checkers report **Major: The document does not have any headings** when the body is only tables or paragraphs.
 
 ## Tagged PDF Preamble
 
@@ -148,6 +149,32 @@ After loading packages, every generated `.tex` file must include:
 `table/header-rows={1}` tags the first row of every following data table as `TH`. Accessibility checkers report **Table does not have a header** when all cells are `TD`.
 
 Change `header-rows` per table when the header is not row 1 (for example `{1,2}`). The setting persists until it is changed or cleared.
+
+## Required Document Headings
+
+Tagged PDFs must contain at least one real heading.
+
+`\hypersetup{pdftitle=...}` and `\DocumentMetadata` do **not** create heading tags. Canvas and similar checkers report **Major: The document does not have any headings** (Structural Remediation) when the body is only tables, paragraphs, or lists.
+
+Every generated `.tex` file must include at least one:
+
+```latex
+\section{...}
+```
+
+If the source has no visible title or section headings, infer headings from logical structure: table names, first-column table headers, topic titles, or the filename stem.
+
+When the source has no numbering, keep headings unnumbered but still use `\section` (not `\section*` alone, which may not produce a tagged `H1` or outline entry):
+
+```latex
+\setcounter{secnumdepth}{0}
+\section{Professional Content}
+\section{Technical Content}
+```
+
+Tighten `\section` spacing if headings would overflow a one-page source. Record inferred headings in `manual_review_items.md`.
+
+Do not omit all `\section` commands merely to match a source that has no visible headings. Do not use page-number headings such as `\section{Page 1}`.
 
 ## Data Tables vs Layout Tables
 

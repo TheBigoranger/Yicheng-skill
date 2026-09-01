@@ -102,6 +102,22 @@ The order should follow the expected reading flow, not merely visual coordinates
 
 Side notes should appear near the related figure or equation.
 
+## Required Headings
+
+The tagged PDF must have at least one heading.
+
+`pdftitle` is metadata only. A document that is only tables or paragraphs will fail Canvas with **Major: The document does not have any headings**.
+
+Before finishing this step, confirm:
+
+- the `.tex` contains at least one `\section{...}`;
+- headings are `\section` / `\subsection`, not `\section*` alone;
+- if the source had no visible title, a fallback heading was inferred from a table name, topic, or filename;
+- numbering is off (`\setcounter{secnumdepth}{0}`) when the source has no section numbers;
+- no heading is named `Page 1`, `Page 2`, or similar.
+
+Record inferred headings in `accessibility_notes.md` and `manual_review_items.md`.
+
 ## Color and Contrast
 
 The generated PDF should avoid Canvas accessibility contrast failures.
@@ -262,6 +278,7 @@ If links appear, ensure link text is meaningful.
 Update `accessibility_notes.md` with:
 
 - metadata status;
+- heading status (at least one real `\section`; inferred headings noted);
 - caption configuration status;
 - ALT text status;
 - reading order notes;
@@ -283,6 +300,7 @@ Update `verification_report.md` to include checks for:
 - no full-page screenshots are used as final content;
 - data tables declare `table/header-rows` so header cells are `TH`;
 - label/value logistics are lists, not headerless layout tables;
+- the document has at least one real `\section` heading (not only `pdftitle`);
 
 ## Strict Rules
 
@@ -295,4 +313,6 @@ Do not:
 - move side-note meaning into ALT text when the side note is separately visible;
 - preserve low-contrast text colors that may fail Canvas checks;
 - rely on color alone to convey meaning;
-- sacrifice accessibility to visually match the original color.
+- sacrifice accessibility to visually match the original color;
+- omit all `\section` headings because the source PDF has no visible title;
+- treat `pdftitle` as a substitute for a heading.

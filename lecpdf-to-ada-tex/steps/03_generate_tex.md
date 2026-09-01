@@ -129,7 +129,7 @@ Figure captions must display as `ALT`, not `Figure`.
 
 Use semantic LaTeX:
 
-- headings only when clearly needed;
+- at least one real `\section` heading (required for tagged PDF navigation);
 - paragraphs for normal text;
 - itemize/enumerate for lists;
 - display math for equations;
@@ -137,11 +137,11 @@ Use semantic LaTeX:
 - captions with factual ALT text;
 - logical reading order.
 
-Use `\section{...}` only if the source clearly has a major heading, topic transition, or the structure benefits accessibility.
+Use `\section{...}` for major headings, topic transitions, and whenever the tagged PDF would otherwise have no headings.
 
 Use `\subsection{...}` only for meaningful subdivisions under a major topic.
 
-Do not create artificial sections that are not visually or logically present in the source.
+Do not create artificial sections that are not visually or logically present in the source, except the required fallback heading when the source has no visible headings.
 
 ## Faithful Reconstruction Rule
 
@@ -276,7 +276,18 @@ If the source has smaller but still meaningful subdivisions, use:
 
 Do not invent excessive headings.
 
-If the source does not clearly have section headings, use normal paragraphs and displayed equations without artificial sectioning.
+If the source does not clearly have section headings, still add at least one real `\section` inferred from the content. Table-only pages (rubrics, schedules, grading grids) are the usual case: use the table name or first-column header as the section title.
+
+`\hypersetup{pdftitle=...}` is not a substitute for a heading. Checkers report **Major: The document does not have any headings** when the body has no `\section`.
+
+Do not use `\section*` as the only heading. Prefer unnumbered real sections:
+
+```latex
+\setcounter{secnumdepth}{0}
+\section{Professional Content}
+```
+
+Record inferred headings in `manual_review_items.md`.
 
 ## Maximum Section Depth
 
@@ -932,6 +943,9 @@ Do not:
 - use `\begin{minipage}[t]{...}`;
 - use `tabular` for label/value layout instead of a list;
 - leave data tables without `\tagpdfsetup{table/header-rows={...}}`;
+- omit all `\section` headings, even when the source has no visible title;
+- treat `pdftitle` as a substitute for a document heading;
+- use `\section*` as the only heading (it may not tag as `H1`);
 - rename output files to `main.tex` or `main.pdf`;
 - overwrite the original PDF;
 - output the compiled PDF to the project root.
@@ -972,6 +986,7 @@ This step is complete when:
 - visible underbraces and underbrackets are preserved;
 - source references are represented using `\cref{...}` where appropriate;
 - visible headings are based on logical lecture topics, not source page numbers;
+- the document has at least one real `\section` (inferred if the source has no visible heading);
 - heading depth does not exceed `\subsection`;
 - source page boundaries are comments only, not visible headings;
 - no forced page break is inserted merely because the original PDF page changed;

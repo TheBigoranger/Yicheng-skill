@@ -327,7 +327,7 @@ When a figure has a side note, handwritten note, short comment, or nearby explan
 Preferred right-side note structure:
 
 ```latex
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering
 
 \begin{minipage}{0.48\textwidth}
@@ -346,7 +346,7 @@ Side note or nearby explanation transcribed as LaTeX text.
 Preferred below-figure note structure:
 
 ```latex
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.65\textwidth]{pics/example_figure.png}
 

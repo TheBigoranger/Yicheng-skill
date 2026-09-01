@@ -328,7 +328,7 @@ Record possible logical sections as:
 - Reason:
 ```
 
-If no real heading or topic transition is visible, mark the page content as continuous with the previous page.
+If no real heading or topic transition is visible, still record a fallback logical section (table name, first-column header, topic, or filename stem). The generated TeX must have at least one `\section`, even when the source page shows no heading.
 
 ## Output Format for `content_plan.md`
 

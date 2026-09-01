@@ -79,6 +79,8 @@ Record the following in `verification_report.md`:
 - the preamble includes `\tagpdfsetup{math/mathml/luamml/load=false}` unless unicode-math is loaded;
 - data tables use `\tagpdfsetup{table/header-rows={...}}` so checkers do not report missing table headers;
 - label/value contact or logistics blocks are not headerless layout tables;
+- the tagged PDF has at least one real `\section` heading (inferred if the source has no visible title);
+- `pdftitle` is not treated as a substitute for a heading;
 
 ## Faithfulness Check
 
@@ -152,7 +154,8 @@ Before stopping, confirm:
 - manual review items are recorded;
 - source wording is preserved where readable;
 - no avoidable explanatory expansion remains;
-- color contrast issues are handled through high-contrast text, bolding, italic, labels, or structure.
+- color contrast issues are handled through high-contrast text, bolding, italic, labels, or structure;
+- the compiled PDF has at least one tagged heading (`\section`).
 
 ## Stop Rule
 
