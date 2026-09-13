@@ -1,6 +1,6 @@
 interface:
   display_name: "Yicheng Coding Style"
-  short_description: "Coding style gates and audit flow"
-  default_prompt: "Use $yicheng-coding-style when writing or changing code."
+  short_description: "Yicheng code conventions and verification"
+  default_prompt: "Use $yicheng-coding-style to implement or review this code change with project conventions and risk-based verification."
 policy:
   allow_implicit_invocation: true
