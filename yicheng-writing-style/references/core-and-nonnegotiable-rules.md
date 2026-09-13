@@ -7,11 +7,12 @@ Use this reference as the priority system for every drafting, rewriting, or audi
 When rules compete, use this order:
 
 1. Preserve technical truth and the user's explicit task.
-2. Preserve the reader's ability to follow definitions, symbols, assumptions, and dependencies.
-3. Apply Yicheng's strong style preferences.
-4. Adapt to venue conventions and space limits.
+2. Follow governing project instructions and mandatory venue or submission requirements.
+3. Preserve the reader's ability to follow definitions, symbols, assumptions, and dependencies.
+4. Apply Yicheng's strong style preferences.
+5. Adapt to non-mandatory venue conventions and optimize for space.
 
-Do not sacrifice a higher item to satisfy a lower item. If a conflict cannot be resolved without changing technical meaning, report it instead of silently choosing.
+Do not sacrifice a higher item to satisfy a lower item. Mandatory formatting requirements govern document mechanics, but they never justify a technically false claim or work outside the user's authorized scope. If a conflict cannot be resolved without changing technical meaning, report it instead of silently choosing.
 
 ## Nonnegotiable Rules
 
@@ -40,6 +41,15 @@ Do not sacrifice a higher item to satisfy a lower item. If a conflict cannot be 
 - State existence assumptions where the existence claim is made. For example, say `nonempty and compact` before claiming that a continuous objective attains a minimum.
 - Distinguish a feasible certificate, a supremum or infimum, and an attained optimum. Do not call a bound an optimal value unless feasibility, boundedness, and attainment support that wording.
 
+### Introduction Citations: All Research Documents
+
+- Apply this rule whenever drafting, rewriting, or auditing an introduction or introductory opening, including papers, dissertations, chapters, sections, and subsections. It is not limited to a chapter number or an explicit `Introduction` heading.
+- Cite a concept, method, or factual claim at its first relevant appearance and place the citation immediately beside the supported wording. Use at most four publications in one citation command, normally fewer.
+- Do not circumvent the limit with adjacent citation commands, citation-only sentences, or a succession of broad claims carrying unrelated reference groups. Split broad claims by their actual technical content and add source-supported explanation or transitions when needed.
+- Preserve relevant existing citations and verify their meaning when redistributing them. Do not delete references simply to satisfy the group-size limit. Record any evidence-based exclusion.
+- When integrating the author's publications, use the corresponding published Introductions and relevant source sections as ground truth for literature logic, attribution, assumptions, and contribution boundaries. Reuse and merge source prose where appropriate, adapting notation and transitions without copying source errors or transferring guarantees between different models.
+- Before delivery, compare citation sets, check group sizes and adjacent-command evasions, and manually verify claim-to-source placement. A numerical group-size check alone is insufficient.
+
 ### Obey Scope
 
 - Treat explicit limits such as prose-only, TeX-only, one-section-only, or audit-only as hard boundaries.
@@ -50,11 +60,13 @@ Do not sacrifice a higher item to satisfy a lower item. If a conflict cannot be 
 
 For an existing `.tex` document, edit prose only by default.
 
+- Follow governing project and venue requirements, then the document's established TeX conventions. Treat the personal conventions below and [preferred-tex-template.tex](preferred-tex-template.tex) as defaults only for a new standalone document or an explicitly authorized TeX-mechanics change when they are compatible.
+- A prose-only edit must not add or remove packages, redefine macros or theorem environments, rename labels, replace cross-reference commands, renumber objects, or change display environments merely to conform to these preferences.
 - Preserve formulas, symbols, commands, labels, citations, references, environments, and document structure.
-- Use `$...$` for every newly written or rewritten inline mathematical expression. Do not use `\(...\)`.
-- Use `\begin{gather*} ... \end{gather*}` for every newly written or rewritten unnumbered centered display. Do not use `\[ ... \]` or an `equation*` environment.
-- Write every newly introduced label as `\label{<type>: <descriptive key>}`, using a meaningful type prefix and exactly one space after the colon. Apply this rule to equations, figures, tables, algorithms, theorems, lemmas, propositions, sections, appendices, and every other labeled object. Examples include `\label{eq: LTI system}`, `\label{fig: system architecture}`, `\label{tab: numerical results}`, and `\label{sec: Introduction}`. Do not write no-space forms such as `\label{eq:LTI system}` or `\label{fig:system architecture}`.
-- For newly written or revised internal cross-references, load `\usepackage{cleveref}` and use `\cref{...}`. Do not use `\eqref{...}` or `\ref{...}`. When `hyperref` is present, load `cleveref` after it.
+- When the scoped task introduces inline mathematics and the target has no conflicting delimiter convention, prefer `$...$` rather than `\(...\)`.
+- When the scoped task introduces an unnumbered centered display and the target has no conflicting environment convention, prefer `\begin{gather*} ... \end{gather*}` rather than `\[ ... \]` or `equation*`.
+- When the scoped task introduces a label and the target has no conflicting label convention, prefer `\label{<type>: <descriptive key>}`, using a meaningful type prefix and exactly one space after the colon. Examples include `\label{eq: LTI system}`, `\label{fig: system architecture}`, `\label{tab: numerical results}`, and `\label{sec: Introduction}`.
+- When the task is authorized to establish a cross-reference convention and the target has none, load `\usepackage{cleveref}` and use `\cref{...}`. When `hyperref` is present, load `cleveref` after it. In an existing document, preserve its `\cref`, `\eqref`, or `\ref` convention unless normalization is explicit.
 - Configure `cleveref` with the user's preferred names:
 
   ```tex
@@ -66,20 +78,22 @@ For an existing `.tex` document, edit prose only by default.
   \crefname{theorem}{Theorem}{Theorems}
   ```
 
-- Assign a number to a displayed equation, figure, or table only when the document references it with `\cref`. Otherwise, keep it unnumbered.
+- Where this skill is authorized to establish the numbering convention, assign a number to a displayed equation, figure, or table only when the document references it. Otherwise, keep it unnumbered.
 - For an unreferenced displayed equation, use the appropriate starred mathematical environment. For an unreferenced figure or table, use a genuinely unnumbered caption mechanism such as `\caption*` when the document supports it. Do not treat `figure*` or `table*` as unnumbered environments because their star controls two-column width, not numbering.
 - Before defining a new package configuration, mathematical macro, operator, theorem environment, or helper command, inspect the target preamble and [preferred-tex-template.tex](preferred-tex-template.tex). Reuse a compatible definition before introducing a new one.
 - For a nontrivial brace-delimited expression, prefer scalable delimiters written as `\left\{ ... \right\}` rather than fixed-size `\{ ... \}`.
 - Write a newly introduced inline vector as `$\begin{bmatrix} x_1 & \cdots & x_n \end{bmatrix}^\top$` by default.
 - Stack vectors and matrices explicitly with `bmatrix`, ordinary brackets, or a bracketed row followed by $^\top$. Do not define or use `\col` or `\operatorname{col}` as a stacking operator.
 - Use ordinary italic letters for mathematical symbols by default. Do not use `\mathsf` to distinguish matrices, selectors, or maps. When the ordinary symbol is already occupied, use `\mathscr` for the conflicting family.
-- Write every matrix transpose as `^\top` in newly drafted or actually rewritten mathematics. Never use `^T`, `^{\mathrm{T}}`, `^{\mathsf{T}}`, `^\intercal`, or prime notation for a matrix transpose. When the requested passage already contains another matrix-transpose notation, normalize it to `^\top` within the requested scope.
+- When the scoped task introduces matrix-transpose notation and the target has no conflicting notation convention, prefer `^\top` rather than `^T`, `^{\mathrm{T}}`, `^{\mathsf{T}}`, `^\intercal`, or prime notation. Do not normalize an existing document's transpose notation unless the user requests it.
 - When editing an existing document, do not convert untouched inline-math delimiters outside the requested passage merely to normalize style.
 - Do not move sections, paragraphs, displayed equations, figures, or tables unless restructuring is explicitly requested.
 - Keep deliberate capitalization and domain notation intact.
 - Keep every newly drafted or actually rewritten prose paragraph on one physical source line. Do not insert discretionary line breaks between its sentences or clauses.
 - Apply the physical-line rule only to new or rewritten prose. Do not reflow untouched existing prose.
 - Do not apply the physical-line rule to displayed mathematics, mathematical environments, or non-prose TeX code such as TikZ. Inline mathematics may use internal line breaks when it contains a multiline environment such as `bmatrix`.
+- Keep every newly created or explicitly rewritten multiline environment readable in the TeX source. Put the environment body after `\begin{...}` on a new physical line, start `\end{...}` on a new physical line, and put each matrix, cases, aligned, array, tabular, or similar row on its own physical line. A row-ending `\\` must finish that source line except for an attached spacing option such as `\\[1ex]`. Do not reformat untouched environments solely to enforce this preference.
+- In a newly created or explicitly rewritten passage, never put adjacent environments on the same physical source line. Put `\end{...}` and the next `\begin{...}` on separate lines. If a binary operator separates them, keep the operator on the closing-environment line and start the next `\begin{...}` on a new line. Thus, avoid both `\end{bmatrix}\begin{bmatrix}` and `\end{bmatrix} +\begin{bmatrix}` because repeated formatting can push the following environment farther right.
 
 ## Strong Preferences
 
@@ -113,12 +127,8 @@ Before delivery, check:
 - Every advanced object is introduced before it is needed.
 - Every abbreviation is defined on first use, with each contributing word capitalized.
 - Symbols and references are consistent.
-- Every newly introduced label uses the form `<type>: <descriptive key>` with exactly one space after the colon.
-- Every new or revised internal cross-reference uses the preferred `cleveref` configuration and `\cref`, not `\eqref` or `\ref`.
-- Every numbered displayed equation, figure, and table is referenced with `\cref`; every unreferenced one is unnumbered.
-- Every matrix transpose in newly drafted or actually rewritten mathematics uses `^\top`.
-- Every new or rewritten stack uses explicit brackets rather than `\col`, and no mathematical symbol uses `\mathsf` for visual distinction.
 - The requested edit boundary has not expanded.
-- Newly written or rewritten mathematics follows the required TeX delimiter and environment conventions.
 - Newly drafted or rewritten TeX prose uses one physical source line per logical paragraph.
+- When the task is authorized to create or normalize TeX mechanics and no higher-priority convention conflicts, the new mechanics follow the applicable label, cross-reference, numbering, notation, delimiter, and environment preferences above.
+- Newly created or explicitly rewritten multiline environment bodies and rows are not compressed onto one physical source line, and adjacent environments start on separate physical source lines.
 - Any unresolved conflict is stated plainly.

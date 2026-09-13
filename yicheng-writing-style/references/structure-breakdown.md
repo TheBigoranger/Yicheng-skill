@@ -42,6 +42,8 @@ Prefer this order:
 6. Results followed immediately by interpretation.
 7. Limitations and conclusion.
 
+For every introductory opening, apply the universal citation contract in `core-and-nonnegotiable-rules.md`. Integrate source literature through claim-level attribution and connected explanations, with concept-based subsections only when distinct threads need them.
+
 Keep the introduction problem-led. Do not begin with a broad field survey when the specific technical difficulty can be stated directly.
 
 For a tutorial-style technical section, add a one-sentence roadmap when the reader must pass through three or more dependent constructions. The roadmap should name the dependency order, not advertise the section.
