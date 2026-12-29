@@ -1,4 +1,8 @@
 * text=auto eol=lf
 *.webp binary
+*.jpg binary
+*.png binary
+*.gif binary
+plugins/mechanical-tools/skills/solidworks-design/library/atlas/licenses/*.txt -text -whitespace
 # Preserve the upstream parameter tables byte for byte, including field whitespace.
 plugins/mechanical-tools/skills/solidworks-design/library/atlas/bd/**/*.csv -text -whitespace

@@ -20,6 +20,12 @@
 !/plugins/*/skills/*/scripts/*.ps1
 !/plugins/lecture-tools/skills/lecpdf-to-ada-tex/assets/lecture.tex
 !/plugins/mechanical-tools/skills/solidworks-design/library/atlas/catalog.json
+!/plugins/mechanical-tools/skills/solidworks-design/library/atlas/models.json
+!/plugins/mechanical-tools/skills/solidworks-design/library/atlas/selection.md
+!/plugins/mechanical-tools/skills/solidworks-design/library/atlas/licenses/*.txt
+!/plugins/mechanical-tools/skills/solidworks-design/library/atlas/views/*.jpg
+!/plugins/mechanical-tools/skills/solidworks-design/library/atlas/views/*.png
+!/plugins/mechanical-tools/skills/solidworks-design/library/atlas/views/*.gif
 !/plugins/mechanical-tools/skills/solidworks-design/library/atlas/index.html
 !/plugins/mechanical-tools/skills/solidworks-design/library/atlas/sources.md
 !/plugins/mechanical-tools/skills/solidworks-design/library/atlas/views/*.webp

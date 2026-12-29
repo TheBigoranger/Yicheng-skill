@@ -59,17 +59,28 @@ agy plugin install ./plugins/shopping-tools
 
 ### 内置机械参考库
 
-在本地打开 [结构图鉴](plugins/mechanical-tools/skills/solidworks-design/library/atlas/index.html)。共 219 张卡片、3,394 个 STEMFIE 规格、348 张规格预览和 65 张尺寸表。检索完全离线。以下命令在仓库根目录执行，只有最后一条需要在缓存未命中时访问官网。
+[离线图鉴](plugins/mechanical-tools/skills/solidworks-design/library/atlas/index.html)内置于 solidworks-design。219 张结构卡都有预览，共 500 张图，其中 348 张对应 STEMFIE 规格。3,394 个 STEMFIE 规格可查型号表，另有 65 张标准件尺寸表。部分规格只有数据和原站链接。[选型指南](plugins/mechanical-tools/skills/solidworks-design/library/atlas/selection.md)保留锁扣与榫卯的移植要点。
+
+在仓库根目录运行。检索离线完成，仅 `--fetch` 在缓存未命中时联网。
 
 ```sh
-python plugins/mechanical-tools/skills/solidworks-design/scripts/search.py "凸轮快锁" --limit 3
-python plugins/mechanical-tools/skills/solidworks-design/scripts/search.py SPN-NUT-0022 --json
-python plugins/mechanical-tools/skills/solidworks-design/scripts/search.py --fetch p34-003.step --json
+cd plugins/mechanical-tools/skills/solidworks-design
+python scripts/search.py "凸轮快锁" --limit 3
+python scripts/search.py SPN-NUT-0022 --json
+python scripts/search.py --fetch p34-003.step --json
+python scripts/search.py --fetch draw --json
+python scripts/search.py --fetch snap_pin --render --json
 ```
 
-同一料号可能有多个规格，下载时选用结果中的唯一文件名。419 份原件有历史 SHA-256，其余只核基础格式。网页按钮直达原站，脚本可自动解压 stpZ。模型缓存位于用户的 `mechanical-atlas/STEMFIE` 缓存目录，优先使用 `LOCALAPPDATA`，其次使用 `XDG_CACHE_HOME` 或 `~/.cache`。包围盒只反映网格在文件坐标系中的外形范围，STL 按毫米解释。
+- STEMFIE 使用结果中的唯一文件名。419 份原件有历史 SHA-256，其余仅校验基础格式。脚本自动解压 stpZ。网格包围盒只反映文件坐标系下的外形范围，STL 按毫米解释。
+- 另外 152 张卡中，150 张有上游下载入口，含 4 张仅提供运动 GIF 的机构卡。2 张厂商卡链接规格书。网页直达原站，脚本按卡片编号取回固定版本的上游包，按 SHA-256 校验所选文件和必要的共享源码。缓存位于 `LOCALAPPDATA`、`XDG_CACHE_HOME` 或 `~/.cache` 下的 `mechanical-atlas`，优先级依次降低。
+- 24 个 BOSL2 示例使用内置参数和上游源码。`--fetch snap_pin` 准备源码，加 `--render` 才在本机生成 STL。请安装 OpenSCAD 并加入 PATH，或用 `OPENSCAD_EXE` 指向可执行文件绝对路径。输出包含三角面数和原始文件比对结果，面顺序可能影响哈希。
 
-完整的私人结构库可以通过 `--library DIR` 或 `SOLIDWORKS_LIBRARY` 指定，命令行路径优先。个人项目、试验记录和缓存放在本仓库之外。[资料来源与许可](plugins/mechanical-tools/skills/solidworks-design/library/atlas/sources.md)
+### 私人记录
+
+笔记和试件单独存放在仓库外。目录结构为 `功能/修订/note.md`，同目录放 `preview.png`。指定 `--notes DIR` 或 `SOLIDWORKS_NOTES` 即可与图鉴一起检索，`--no-notes` 可排除私人记录。也可在 `APPDATA`、`XDG_CONFIG_HOME` 或 `~/.config` 下的 `mechanical-atlas/config.json` 设置 `notes` 和可选的 `openscad` 绝对路径。命令行优先于环境变量，环境变量优先于配置。旧版完整图鉴仍可用 `--library DIR` 或 `SOLIDWORKS_LIBRARY` 指定。
+
+**保持仓库私有。** 图鉴含第三方预览，部分来源限非商业使用或未注明再分发授权。公开或另行分享前请核对[来源和许可](plugins/mechanical-tools/skills/solidworks-design/library/atlas/sources.md)。
 
 ## 维护检查
 

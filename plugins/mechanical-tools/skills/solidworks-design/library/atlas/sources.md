@@ -1,6 +1,10 @@
 # 数据来源
 
-本插件汇总中文结构评述、原站入口、参数表和本地生成的预览。未包含原始 CAD、第三方照片、厂商手册或个人试验项目。链接指向发布者，使用前请核对具体版本及适用许可。
+本私有图鉴保留 500 张预览，包括上游照片、机构图、设计示意和本地渲染。按卡片查看发布者与来源。部分来源限制用途或未注明再分发授权。公开仓库、转发图片或用于商业项目前请逐项核对权限。个人试验记录、厂商手册和三维文件均不随插件安装。
+
+[结构选型指南](selection.md) · [按需获取清单和示例参数](models.json) · [离线图鉴](index.html)
+
+随附的许可文本包括 [BOSL2](licenses/BOSL2.txt)、[NopSCADlib](licenses/NopSCADlib.txt)、[Draw Latch](licenses/draw-latch.txt)、[Monolithic Robotics](licenses/mono.txt)、[Tsugite](licenses/tsugite.txt)、[MagLev Switch](licenses/mag.txt) 和 [CC BY-SA 4.0](licenses/CC-BY-SA-4.0.txt)。各项分别适用其原始条款。
 
 - [STEMFIE Project](https://stemfie.org/) · Paulo Kiefe。[官方零件库](https://get.stemfie.org/) · [许可说明](https://stemfie.org/license/) · [CERN-OHL-W-2.0](STEMFIE/CERN-OHL-W-2.0.txt)。348 张 WebP 为本地模型渲染。原件与相应格式链接见[型号表](STEMFIE/variants.csv)。其中经典 [3DBenchy](https://www.3dbenchy.com/license/) 适用 CC0 1.0。
 - [bd_warehouse](https://github.com/build123d/bd_warehouse/tree/27da3e2a1c9377f7731a4931f0e45a2f0751b9ed) 的 [49 张标准件参数表](bd/data/)和 [16 张法兰参数表](bd/data_flange/)连同 [Apache-2.0 许可](bd/LICENSE)保留。五张机构示意图为本地绘制，比例仅供示意。

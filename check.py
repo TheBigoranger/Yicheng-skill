@@ -40,9 +40,20 @@ def check():
             text=(base/'skills'/key/'SKILL.md').read_text('utf-8')
             require(('name: '+key) in text.split('---',2)[1].splitlines(), f'Check skill name for {key}')
     fixed = set()
-    fixed.update(atlas/f for f in ('catalog.json','sources.md','index.html','bd/LICENSE',
+    fixed.update(atlas/f for f in ('catalog.json','models.json','selection.md','sources.md','index.html','bd/LICENSE',
                                   'STEMFIE/variants.csv','STEMFIE/CERN-OHL-W-2.0.txt'))
+    fixed.update(atlas/'licenses'/(n+'.txt') for n in
+                 ('BOSL2','CC-BY-SA-4.0','NopSCADlib','draw-latch','mag','mono','tsugite'))
     data = json.loads((atlas/'catalog.json').read_text('utf-8'))
+    models = json.loads((atlas/'models.json').read_text('utf-8'))
+    packs = models['packs']
+    require(len(packs)==19 and len(models['cards'])==150 and len(models['recipes'])==24,'Check source coverage')
+    require(set(models['cards'])=={r['id'] for r in data['rows'] if r['src'] not in ('stem','gn','d2f')}, 'Unexpected model IDs')
+    require(set(models['recipes'])=={r['id'] for r in data['rows'] if r['src']=='bosl'}, 'Unexpected render recipes')
+    for pack in packs.values():
+        require(search.archive_url(pack['url']), 'Unapproved archive URL')
+        for name,digest in pack['files'].items():
+            require(search.relative_file(name) and re.fullmatch('[0-9a-f]{64}',digest),f'Check archive member {name}')
     require(len(data['rows'])==219 and 'local' not in data['sources'], 'Rebuild the public catalog without private records')
     table = list(search.variants(atlas))
     ids = {v['编号'] for v in table}
@@ -58,16 +69,21 @@ def check():
     require(files==419,'Check snapshot fingerprints')
     for r in data['rows']:
         require(r['src'] in data['sources'] and 'revision' not in r,'Unexpected project entry')
-        if r['img']:
-            require(re.fullmatch(r'views/(?:p\d+-\d+\.webp|(?:bar|d2f|gn|malta|yoke)\.svg)',r['img']), 'Unapproved image')
-            fixed.add(atlas/r['img'])
+        require(re.fullmatch(r'views/[\w-]+\.(webp|png|jpg|gif|svg)',r['img']), 'Missing or invalid image')
+        fixed.add(atlas/r['img'])
+        if r['id'] in models['cards']:
+            card = models['cards'][r['id']]
+            require(card and r['packages']=={key:packs[key]['url'] for key in card}, 'Check card URLs')
+            for key,names in card.items():
+                require((names or key=='bosl') and set(names)<=packs[key]['files'].keys(), 'Check card files')
         for part in r.get('parts',[]):
             require(part['id'] in ids and part['pic']==f"views/{part['id']}.webp" and not part['files'], 'Invalid preview reference')
             fixed.add(atlas/part['pic'])
         for name in r['files']:
             require(name.startswith('bd/') and (atlas/name).is_file() and (atlas/name).resolve().is_relative_to(atlas), 'Unexpected or missing data file')
     dims = list((atlas/'bd').glob('data*/*.csv'))
-    require(len(dims)==65 and sum(f.suffix=='.webp' for f in fixed)==348,'Check parameter and preview counts')
+    require(len(dims)==65 and sum(f.parent==atlas/'views' for f in fixed)==500 and
+            len({part['pic'] for r in data['rows'] for part in r.get('parts',[])})==348,'Check parameter and preview counts')
     fixed.update(dims)
     for path in (skill/'library').rglob('*'):
         require(not path.is_symlink() and path.resolve().is_relative_to(root),f'Exclude links from the release: {path}')
@@ -77,13 +93,16 @@ def check():
         fixed.remove(path)
         if path.suffix=='.webp':
             require(path.read_bytes()[8:12]==b'WEBP', f'Invalid WebP: {path}')
+        elif path.suffix in ('.png','.jpg','.gif'):
+            magic = {'.png':b'\x89PNG\r\n\x1a\n','.jpg':b'\xff\xd8\xff','.gif':b'GIF8'}
+            require(path.read_bytes().startswith(magic[path.suffix]), f'Invalid preview: {path}')
         else:
             text=path.read_text('utf-8-sig')
             require(not re.search(r'(?i)\b[a-z]:[\\/][\w\\]|/(?:home|Users)/[^/]+/|file:/{3}|\.\./[^/]+/[^/]+/note\.md',text),f'Remove local project references: {path}')
     require(not fixed,f'Missing release files: {fixed}')
     part, = search.lookup(skill/'library','SPN-NUT-0022',5)
     require(not part['missing'] and 'p34-003.step' in part['downloads'],'Check search and downloads')
-    print('OK: 3 plugins, 5 skills, 219 entries, 3394 variants, 419 fingerprints, 348 previews, 65 dimension tables')
+    print('OK: 3 plugins, 5 skills, 219 entries, 3394 variants, 419 STEMFIE fingerprints, 500 previews, 65 dimension tables, 150 on-demand cards, 24 render recipes')
 
 if __name__=='__main__':
     check()
