@@ -25,7 +25,7 @@
 !/plugins/mechanical-tools/skills/solidworks-design/library/atlas/views/*.webp
 !/plugins/mechanical-tools/skills/solidworks-design/library/atlas/views/*.svg
 !/plugins/mechanical-tools/skills/solidworks-design/library/atlas/bd/LICENSE
-!/plugins/mechanical-tools/skills/solidworks-design/library/atlas/bd/src/bd_warehouse/data*/*.csv
+!/plugins/mechanical-tools/skills/solidworks-design/library/atlas/bd/data*/*.csv
 !/plugins/mechanical-tools/skills/solidworks-design/library/atlas/STEMFIE/variants.csv
 !/plugins/mechanical-tools/skills/solidworks-design/library/atlas/STEMFIE/CERN-OHL-W-2.0.txt
 /proofs/

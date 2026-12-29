@@ -66,7 +66,7 @@ def check():
             fixed.add(atlas/part['pic'])
         for name in r['files']:
             require(name.startswith('bd/') and (atlas/name).is_file() and (atlas/name).resolve().is_relative_to(atlas), 'Unexpected or missing data file')
-    dims = list((atlas/'bd/src/bd_warehouse').glob('data*/*.csv'))
+    dims = list((atlas/'bd').glob('data*/*.csv'))
     require(len(dims)==65 and sum(f.suffix=='.webp' for f in fixed)==348,'Check parameter and preview counts')
     fixed.update(dims)
     for path in (skill/'library').rglob('*'):

@@ -3,7 +3,7 @@
 本插件汇总中文结构评述、原站入口、参数表和本地生成的预览。未包含原始 CAD、第三方照片、厂商手册或个人试验项目。链接指向发布者，使用前请核对具体版本及适用许可。
 
 - [STEMFIE Project](https://stemfie.org/) · Paulo Kiefe。[官方零件库](https://get.stemfie.org/) · [许可说明](https://stemfie.org/license/) · [CERN-OHL-W-2.0](STEMFIE/CERN-OHL-W-2.0.txt)。348 张 WebP 为本地模型渲染。原件与相应格式链接见[型号表](STEMFIE/variants.csv)。其中经典 [3DBenchy](https://www.3dbenchy.com/license/) 适用 CC0 1.0。
-- [bd_warehouse](https://github.com/build123d/bd_warehouse/tree/27da3e2a1c9377f7731a4931f0e45a2f0751b9ed) 的 [49 张标准件参数表](bd/src/bd_warehouse/data/)和 [16 张法兰参数表](bd/src/bd_warehouse/data_flange/)连同 [Apache-2.0 许可](bd/LICENSE)保留。五张机构示意图为本地绘制，比例仅供示意。
+- [bd_warehouse](https://github.com/build123d/bd_warehouse/tree/27da3e2a1c9377f7731a4931f0e45a2f0751b9ed) 的 [49 张标准件参数表](bd/data/)和 [16 张法兰参数表](bd/data_flange/)连同 [Apache-2.0 许可](bd/LICENSE)保留。五张机构示意图为本地绘制，比例仅供示意。
 
 ## 原始资料
 
