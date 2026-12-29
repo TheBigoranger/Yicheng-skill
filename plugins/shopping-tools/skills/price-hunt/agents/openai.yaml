@@ -1,0 +1,3 @@
+interface:
+  display_name: "price-hunt"
+  short_description: "跨平台找货、核实评分和到手价，主动调用可自动加购试券并恢复购物车"

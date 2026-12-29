@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "lecture-tools",
+  "version": "1.0.0",
+  "description": "Reconstruct lecture PDFs as editable tagged LuaLaTeX with accessible math and diagrams.",
+  "author": {
+    "name": "TheBigoranger"
+  },
+  "keywords": [
+    "latex",
+    "accessibility",
+    "pdf"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Lecture Tools",
+        "shortDescription": "PDF 讲义重建与可访问性检查",
+        "category": "Productivity"
+      }
+    }
+  }
+}

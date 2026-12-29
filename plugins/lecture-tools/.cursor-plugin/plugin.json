@@ -1,0 +1,14 @@
+{
+  "name": "lecture-tools",
+  "version": "1.0.0",
+  "description": "Reconstruct lecture PDFs as editable tagged LuaLaTeX with accessible math and diagrams.",
+  "author": {
+    "name": "TheBigoranger"
+  },
+  "keywords": [
+    "latex",
+    "accessibility",
+    "pdf"
+  ],
+  "displayName": "Lecture Tools"
+}

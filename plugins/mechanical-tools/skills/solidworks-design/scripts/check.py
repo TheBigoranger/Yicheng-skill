@@ -1,0 +1,302 @@
+"""SolidWorks design evidence. Run ACTION --help for arguments. No device access."""
+import argparse
+import csv
+from decimal import InvalidOperation
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import approval
+import play
+import service
+from loads import clip, need, match_targets, document, digest
+
+
+def relative_pixels(raw, points):
+    # Track one physical point in a frame defined by three coplanar base landmarks.
+    # Affine camera motion cancels. Use a fixed orthographic shot to avoid parallax.
+    need(len(points)==4, 'need three base landmarks and one moving point')
+    for x,y in points:
+        need(type(x)==type(y)==int and 4<=x<476 and 4<=y<266,'invalid pixel on 480x270 frame')
+        patch=[raw[3*(j*480+x-4):3*(j*480+x+5)] for j in range(y-4,y+5)]
+        need(any(max(c)-min(c)>=32 for c in [b''.join(patch)[k::3] for k in range(3)]),'mark a visible edge, not blank space')
+    a,b,c,m = [complex(*p) for p in points]
+    need(min(abs(m-p) for p in (a,b,c))>4, 'moving landmark overlaps a fixed landmark; choose a different view')
+    u,v,w = b-a,c-a,m-a
+    cross = lambda x,y: (x.conjugate()*y).imag
+    det=cross(u,v)
+    need(abs(det)>400 and min(abs(u),abs(v))>20,'spread base landmarks across the part')
+    return [cross(w,v)/det,cross(u,w)/det],min(abs(u),abs(v))
+
+
+def video(path, start, contact, end, out, marks=None, *, extract=False):
+    with path.open('rb') as f:
+        need(path.suffix.lower() == '.mp4' and f.read(8)[4:] == b'ftyp', 'not an MP4')
+    opts = ['-v','error','-protocol_whitelist','file,pipe','-f','mov','-i',str(path.resolve())]
+    probe = subprocess.run(['ffprobe',*opts,'-select_streams','v:0','-show_entries',
+                            'frame=best_effort_timestamp_time','-of','json'], check=True, capture_output=True)
+    need(not probe.stderr, 'MP4 decoding error')
+    times = [float(f['best_effort_timestamp_time']) for f in json.loads(probe.stdout)['frames']]
+    need(len(times) >= 3 and times[0] <= start < contact < end <= times[-1], 'check the three event times (seconds)')
+    frames = [min(range(len(times)),key=lambda i:abs(times[i]-t)) for t in (start,contact,end)]
+    need(len(set(frames))==3, 'events must be in separate frames')
+    filt = 'select=' + '+'.join(f'eq(n\\,{i})' for i in frames)
+    filt += ',scale=480:270:force_original_aspect_ratio=decrease,pad=480:270:(ow-iw)/2:(oh-ih)/2'
+    raw = subprocess.check_output(['ffmpeg','-nostdin','-xerror',*opts,'-map','0:v:0','-vf',filt,
+                                   '-fps_mode','passthrough','-pix_fmt','rgb24','-f','rawvideo','-'])
+    size = 480*270*3
+    need(len(raw)==3*size and len({raw[i:i+size] for i in range(0,len(raw),size)}) == 3,
+         'missing or repeated key frames, inspect the animation')
+    subprocess.run(['ffmpeg','-v','error','-n','-f','rawvideo','-pix_fmt','rgb24','-s','480x270','-i','-',
+                    '-vf','tile=3x1','-frames:v','1',str(out/'frames.png')],input=raw,check=True)
+    info=dict(frames=len(times),times_s=[times[i] for i in frames])
+    if extract:
+        return info
+    need(marks and marks['video_sha256']==digest(path) and marks['times_s']==info['times_s'], 'need landmark observations from this video and timestamps')
+    need(len(marks['points'])==3,'need three observations')
+    samples=[relative_pixels(raw[i*size:(i+1)*size],pts) for i,pts in enumerate(marks['points'])]
+    motion=math.dist(samples[0][0],samples[2][0])*min(s[1] for s in samples)
+    # Require motion beyond twice the 2-pixel landmark picking uncertainty.
+    need(motion>4,'no resolved part motion after camera compensation')
+    return dict(info, relative_points=[s[0] for s in samples], displacement_px=motion)
+
+
+def study(assembly, name, marks):
+    # Bind only to the user's already reopened, saved active assembly.
+    script = Path(__file__).with_name("study.ps1")
+    need(assembly.suffix.lower()=='.sldasm' and name.strip(), 'expected SLDASM and study name')
+    times=marks['native_s']
+    need(len(times)==3 and 0<=times[0]<times[1]<times[2] and all(map(math.isfinite,times)), 'check native times')
+    need(marks['base'] and marks['moving'] and marks['base']!=marks['moving'],'select two different component instances')
+    result = subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-File',script],
+                         env=dict(os.environ,CHECK_ASM=str(assembly.resolve()),CHECK_STUDY=name, CHECK_BASE=marks['base'],
+                                  CHECK_MOVING=marks['moving'],CHECK_TIMES=','.join(map(str,times))), timeout=180, capture_output=True)
+    need(result.returncode == 0, 'cannot sample native study; check read-only assembly, instance names and times: '+result.stderr.decode('utf8','replace')[:300])
+    info = json.loads(result.stdout)
+    seconds = info['seconds']
+    need(info['references'], 'no assembly references')
+    need(math.isfinite(seconds) and seconds > 0, 'empty Motion Study')
+    poses=info['poses']
+    need(len(poses)==3 and all(len(p)>=12 and all(map(math.isfinite,p[:12])) for p in poses),'invalid native poses')
+    # Reject roundoff in the relative rotation matrix and translation in metres.
+    need(math.dist(poses[0][:9],poses[2][:9])>1e-6 or math.dist(poses[0][9:12],poses[2][9:12])>1e-6,
+         'native study has no relative component motion')
+    return dict(study=name, study_seconds=seconds, references=info['references'], native_poses=poses, native_s=times)
+
+
+def specification(path):
+    return document(path.read_bytes())
+
+
+def design(path,plan=None):
+    # Read acceptance limits directly. The CAD mapping may repeat but never override them.
+    spec=specification(path)
+    contract=path.with_name('criteria.json')
+    need(contract.is_file() and not contract.samefile(path),'keep the approved criteria.json alongside the CAD mapping')
+    terms=approval.approved(path.parent,plan)
+    for k,v in terms.items():
+        need(k not in spec or spec[k]==v,'CAD mapping conflicts with approved '+k)
+    need(not (set(spec)-terms.keys()-set('cad_sha256 source instances configurations clip'.split())),
+         'move functional fields to criteria.json; check unsupported keys in CAD mapping')
+    return {**spec,**terms}
+
+
+def stamp(specfile,planfile,refs):
+    # Record at acquisition. Recompute from the reopened assembly, never from CSV claims.
+    spec=design(specfile,specification(Path(planfile)))
+    parts={Path(f).name:digest(f) for f in refs}
+    need(len(parts)==len(refs) and set(parts)==set(spec['instances'].values()),'wrong design references')
+    payload=[{f:digest(specfile.with_name(f)) for f in approval.FILES},digest(specfile),digest(planfile),parts]
+    return hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
+
+
+def functional_inputs(data, plan, replay=False):
+    specfile=Path(data['spec'])
+    cad=data['assembly'] if plan is not None else data['cad']
+    need(Path(cad).suffix.lower()==('.sldasm' if plan else '.sldprt'),'use the native part or assembly, not an export')
+    files=data['files']
+    def bind(path):
+        name=str(path)
+        if replay:
+            need(name in files and files[name]==digest(path),'missing or changed functional source')
+        else:
+            files[name]=digest(path)
+    need(cad in files and data['spec'] in files,'missing CAD or independent duty specification')
+    contract=specfile.with_name('criteria.json')
+    need(contract.is_file(),'missing approved criteria.json')
+    spec=design(specfile)
+    for f in approval.FILES:
+        bind(specfile.with_name(f))
+    service.intent(spec,plan,data['revision'],files[cad])
+    source=(specfile.parent/spec['source']).resolve(strict=True)
+    need(source.suffix.lower()=='.csv','expected synchronized measurement CSV')
+    bind(source)
+    if plan is not None:
+        spec['_stamp']=stamp(specfile,data['plan'],data['references'])
+        refs={Path(f).name:f for f in data['references']}
+        required=spec.get('clip_instances')
+        links=spec['clip']
+        need(isinstance(required,list) and len(required)==len(set(required)) and
+             isinstance(links,dict) and set(required)==set(links)<=spec['instances'].keys(),
+             'supply one clip receipt per required instance')
+    else:
+        links={} if spec['clip'] is None else {'':spec['clip']}
+    targets=spec.get('clip_targets',{})
+    need(isinstance(targets,dict) and set(targets)==(set(links) if plan is not None else ({'part'} if links else set())),
+         'supply independent clip_targets for each linked component')
+    for name,link in links.items():
+        receipt=(specfile.parent/link).resolve(strict=True)
+        bind(receipt)
+        proof=verify(receipt,data['revision'],'clip')
+        expected=refs[spec['instances'][name]] if plan is not None else cad
+        need(Path(proof['cad']).samefile(expected),'clip proof from a different component')
+        if plan is not None:
+            need(proof['instance']==name and proof['configuration']==spec['configurations'][name],
+                 'clip instance or configuration mismatch')
+        match_targets(proof,targets[name if plan is not None else 'part'])
+    return spec,source
+
+
+def verify(receipt, revision, action, plate=None):
+    need(action in ('clip','part','motion'), 'expected design evidence')
+    data = document(receipt.read_bytes(),exact=False)
+    need(receipt.name == 'evidence.json' and data['action'] == action, 'wrong evidence type')
+    need(data.get('format')==3, 'old receipt, rerun checks with raw evidence')
+    if action == 'clip':
+        need(data['valid'] and not data['missing'] and all(r['ok'] for r in data['rows']), 'failed check')
+    if action == 'motion':
+        need('trial' in data and 'plan' in data and 'operation' in data, 'animation alone is insufficient; run the working assembly trial')
+        need(data['references'] and data['study_seconds']>0 and len(data['native_poses'])==3 and data['displacement_px']>4 and data['marks'] in data['files'],'incomplete motion evidence')
+    need(revision == data['revision'], 'wrong revision')
+    need(plate == data.get('plate'), 'wrong or missing plate')
+    need(data['files'], 'empty evidence')
+    for name, sha in data['files'].items():
+        need(digest(name)==sha, f'changed file: {name}')
+    plan=raw=None
+    if action=='motion':
+        need(all(data[key] in data['files'] for key in ('trial','plan','assembly','video')) and
+             all(ref in data['files'] for ref in data['references']),'incomplete operation evidence')
+        plan=specification(Path(data['plan']))
+        raw=specification(Path(data['trial']))
+        need(play.assess(plan,raw,revision)==data['operation'],'trial results changed')
+    if action in ('motion','part'):
+        need('spec' in data and 'function' in data,'rerun with an independent --spec and loaded measurements')
+        spec,source=functional_inputs(data,plan,True)
+        need(service.evaluate(spec,source,plan,raw)==data['function'],'functional evidence changed')
+    if action=='clip':
+        traced = {}
+        for k in ('table','requirements','cad'):
+            need(data[k] in data['files'], 'missing load-case input')
+        result = clip(Path(data['table']),Path(data['requirements']),revision,data['files'][data['cad']],traced)
+        need(result['valid'] and all(data.get(k)==v for k,v in result.items()) and all(data['files'].get(k)==v for k,v in traced.items()), 'incomplete load evidence')
+    return data
+
+
+def run(a):
+    if a.action=='stamp':
+        return dict(setup_sha256=stamp(a.spec,a.plan,a.references))
+    if a.action == 'archive':
+        fields={'验收':('通过','未验','拒绝'), '仿真':('通过','失败','未做'), '实测':('通过','失败','未测')}
+        rows=[line.strip().partition('=') for line in a.note.read_text(encoding='utf-8-sig').splitlines()]
+        status={}
+        for key,values in fields.items():
+            found=[v.strip() for k,sep,v in rows if sep and k.strip()==key]
+            options=(*values,'待核','不适用')
+            need(len(found)==1 and found[0] in options, f"note.md needs exactly one {key}="+'|'.join(options))
+            status[key]=found[0]
+        return status
+    if a.action == 'verify':
+        return verify(a.receipt,a.revision,a.kind)
+    if a.action=='clip' and not a.requirements:
+        a.requirements=a.table.with_suffix('.required.csv')
+        need(a.requirements.is_file(), 'missing independent requirements including worst cases')
+    out = a.out.resolve()
+    out.mkdir(parents=True,exist_ok=False)
+    if a.action=='frames':
+        keys=video(a.video,a.start,a.contact,a.end,out,extract=True)
+        template=dict(revision=a.revision,assembly_sha256=digest(a.assembly),video_sha256=digest(a.video),times_s=keys['times_s'],base='',moving='',native_s=[],points=[[],[],[]])
+        (out/'marks.json').write_text(json.dumps(template,indent=2),encoding='utf8')
+        return dict(keys,status='frames only, motion not verified')
+    inputs = [getattr(a,k).resolve() for k in ('assembly','video','cad','table','requirements','marks','plan','spec') if getattr(a,k,None)]
+    files = {str(f):digest(f) for f in inputs}
+    data = dict(format=3, action=a.action, revision=a.revision, files=files)
+    if a.action in ('part','motion'):
+        need(getattr(a,'spec',None),'supply --spec from the selected design independently of the motion plan')
+        data['spec']=str(a.spec.resolve())
+    if a.action=='part':
+        data['cad']=str(a.cad.resolve())
+        spec,source=functional_inputs(data,None)
+        data['function']=service.evaluate(spec,source)
+    elif a.action == 'clip':
+        data.update(cad=str(a.cad.resolve()),table=str(a.table.resolve()),requirements=str(a.requirements.resolve()))
+        data.update(clip(a.table,a.requirements,a.revision,files[data['cad']],files))
+        if not data['valid']:
+            (out/'failed.json').write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf8')
+            raise ValueError(f'failed or missing checks, see {out}/failed.json')
+    elif a.action == 'motion':
+        marks=json.loads(a.marks.read_bytes())
+        need(marks.get('revision')==a.revision and marks.get('assembly_sha256')==files[str(a.assembly.resolve())],
+             'video observations from a different assembly or revision; re-export and retrack')
+        need(getattr(a,'plan',None),'declare the operating cycle with --plan before sampling')
+        plan=specification(a.plan)
+        data.update(assembly=str(a.assembly.resolve()),plan=str(a.plan.resolve()))
+        service.intent(design(a.spec),plan,a.revision,files[data['assembly']])
+        data.update(video(a.video,a.start,a.contact,a.end,out,marks))
+        data.update(study(a.assembly,a.study,marks))
+        data.update(marks=str(a.marks.resolve()),base=marks['base'],moving=marks['moving'])
+        files.update({path:digest(path) for path in data['references']})
+        spec,source=functional_inputs(data,plan)
+        operation,trace=play.exercise(a.assembly,data['references'],a.plan,a.revision,out)
+        files[str(trace)]=digest(trace)
+        data['function']=service.evaluate(spec,source,plan,specification(trace))
+        data.update(video=str(a.video.resolve()),
+                    operation=operation,trial=str(trace))
+    for f in out.iterdir():
+        if f.suffix in ('.svg','.png'):
+            files[str(f)] = digest(f)
+    for name, sha in files.items():
+        need(sha==digest(name), f'input changed during check: {name}')
+    with (out/'evidence.json').open('x',encoding='utf8') as f:
+        json.dump(data,f,ensure_ascii=False,indent=2)
+    return data
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_subparsers(dest='action',required=True)
+    p=actions.add_parser('stamp',help='before sampling, bind design, trial plan and all native reference files')
+    p.add_argument('spec',type=Path)
+    p.add_argument('plan',type=Path)
+    p.add_argument('references',type=Path,nargs='+')
+    actions.add_parser('archive', help='validate status fields in a new library note').add_argument('note',type=Path)
+    for name, fields in dict(part='cad',clip='cad table',
+                             frames='assembly video start contact end', motion='assembly study video start contact end', verify='receipt').items():
+        p = actions.add_parser(name)
+        p.add_argument('revision')
+        for field in fields.split():
+            p.add_argument(field, type={'study':str,'start':float,'contact':float,'end':float}.get(field,Path))
+        if name == 'verify':
+            p.add_argument('kind',choices=['clip','motion','part'])
+        else:
+            p.add_argument('out',type=Path,help='new evidence directory')
+        if name in ('motion','part'):
+            p.add_argument('--spec',type=Path,required=True,help='CAD mapping beside approved criteria.json. For a single linear spring holding face set preload_mm and supply x_rate_N_per_mm, x_mu1, x_fit_mm, x_flex_mm instead of normal force. For gap, included=["fit","flex"] identifies losses already measured in poses; these CSV losses must be zero.')
+        if name == 'motion':
+            p.add_argument('--plan',type=Path,required=True,help='predeclared working assembly trial JSON')
+            p.add_argument('--marks',type=Path,required=True,help='completed observations from frames')
+        if name == 'clip':
+            p.add_argument('--requirements',type=Path,help='required cases and limits set before calculation. For each pullout ramp add min_cycles in the requirements CSV and use {"limit":30,"min_cycles":2} as the pullout value in clip_targets.' )
+    a = parser.parse_args()
+    try:
+        result = run(a)
+        print(json.dumps(result,ensure_ascii=False,indent=2))
+    except (ValueError,KeyError,IndexError,TypeError,OverflowError,AttributeError,csv.Error,InvalidOperation,OSError,subprocess.SubprocessError) as exc:
+        sys.exit(f'Unverified: {exc}')
+
+
+if __name__ == '__main__':
+    main()

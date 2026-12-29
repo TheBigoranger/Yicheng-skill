@@ -1,0 +1,13 @@
+{
+  "name": "mechanical-tools",
+  "version": "1.0.0",
+  "description": "Design and verify SolidWorks parts, search the built-in atlas, and review OrcaSlicer previews.",
+  "author": {
+    "name": "TheBigoranger"
+  },
+  "keywords": [
+    "solidworks",
+    "cad",
+    "orcaslicer"
+  ]
+}

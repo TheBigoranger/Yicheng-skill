@@ -1,0 +1,27 @@
+{
+  "name": "yicheng-skill",
+  "owner": {
+    "name": "TheBigoranger"
+  },
+  "metadata": {
+    "description": "Lecture reconstruction, mechanical engineering and price comparison.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "lecture-tools",
+      "source": "./plugins/lecture-tools",
+      "description": "Reconstruct lecture PDFs as editable tagged LuaLaTeX with accessible math and diagrams."
+    },
+    {
+      "name": "mechanical-tools",
+      "source": "./plugins/mechanical-tools",
+      "description": "Design and verify SolidWorks parts, search the built-in atlas, and review OrcaSlicer previews."
+    },
+    {
+      "name": "shopping-tools",
+      "source": "./plugins/shopping-tools",
+      "description": "Compare matching products, availability, discounts and delivered prices across retailers."
+    }
+  ]
+}

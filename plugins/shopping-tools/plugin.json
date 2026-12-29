@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "shopping-tools",
+  "version": "1.0.0",
+  "description": "Compare matching products, availability, discounts and delivered prices across retailers.",
+  "author": {
+    "name": "TheBigoranger"
+  },
+  "keywords": [
+    "shopping",
+    "pricing"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Shopping Tools",
+        "shortDescription": "核对同款、库存、优惠和到手价",
+        "category": "Productivity"
+      }
+    }
+  }
+}

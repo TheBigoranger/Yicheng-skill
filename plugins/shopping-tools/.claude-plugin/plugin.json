@@ -1,0 +1,12 @@
+{
+  "name": "shopping-tools",
+  "version": "1.0.0",
+  "description": "Compare matching products, availability, discounts and delivered prices across retailers.",
+  "author": {
+    "name": "TheBigoranger"
+  },
+  "keywords": [
+    "shopping",
+    "pricing"
+  ]
+}

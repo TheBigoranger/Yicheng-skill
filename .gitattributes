@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.webp binary
+# Preserve the upstream parameter tables byte for byte, including field whitespace.
+plugins/mechanical-tools/skills/solidworks-design/library/atlas/bd/**/*.csv -text -whitespace

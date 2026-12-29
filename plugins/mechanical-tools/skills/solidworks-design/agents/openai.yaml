@@ -1,0 +1,3 @@
+interface:
+  display_name: "SolidWorks Mechanical Design"
+  short_description: "比较结构方案，建立 SolidWorks 模型，验证受力、运动与装配功能"

@@ -12,7 +12,7 @@ import pymupdf as pdf
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[3]
-CLI = ROOT / "lecpdf-to-ada-tex" / "scripts" / "lecture.py"
+CLI = ROOT / "plugins" / "lecture-tools" / "skills" / "lecpdf-to-ada-tex" / "scripts" / "lecture.py"
 sys.path.insert(0, str(CLI.parent))
 import lecture as api
 
