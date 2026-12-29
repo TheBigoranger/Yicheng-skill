@@ -194,15 +194,26 @@ def inspect_pdf(path, expected):
                 descriptions.append(alt)
             if role == "Formula":
                 valid = False
+                tex = ""
                 for attachment in refs(n, "AF"):
-                    if key(attachment, "F").lower().endswith(".xml"):
+                    suffix = Path(key(attachment, "F")).suffix.lower()
+                    if suffix == ".tex":
+                        stream, = refs(attachment, "EF/F")
+                        tex = doc.xref_stream(stream).decode("utf8", errors="replace")
+                    if suffix == ".xml" and not valid:
                         stream, = refs(attachment, "EF/F")
                         tree = ET.fromstring(doc.xref_stream(stream))
                         ns = "{http://www.w3.org/1998/Math/MathML}"
                         valid = tree.tag == ns+"math" and len(tree) and tree.find(".//"+ns+"merror") is None
-                        if valid:
-                            break
                 require(valid, f"Formula {n} needs attached MathML. Check unicode-math and rerun.")
+                # Only check explicit accents in attached formulas. Macros still need inspection.
+                bare = re.search(r"\\(?:under|over)line\b\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}|\\[a-zA-Z]+|[a-zA-Z0-9])\s*[_^']", tex)
+                if bare:
+                    bases = {e[0] for e in tree.iter() if len(e) and e.tag in (ns+"msub", ns+"msup", ns+"msubsup")}
+                    for e in tree.iter():
+                        if len(e) == 2 and e.tag in (ns+"munder", ns+"mover") and e[1].text in ("_", "‾"):
+                            require(e in bases, f"Formula {n}: LuaMML may have dropped scripts near {bare[0]}. "
+                                    r"Group the base, e.g. {\underline{q}}_k', then check the attached MathML.")
             for child in refs(n, "K"):
                 walk(child, table)
 

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 import pymupdf as pdf
 
@@ -64,7 +65,7 @@ def exercise():
     content = starter.replace("LECTURE TITLE", "Constant acceleration").replace("LECTURE ID", "Lecture 7").replace("COURSE TOPIC", "Dynamics")
     content = content.replace("% Source 1 | figures ?", r"""% Source 1 | figures 1
 \section{Constant acceleration}
-From rest, $v=at$.
+From rest, $v=at$. Track \({\underline{q}}_k'\). The label is '\underline{quoted}'.
 \begin{center}
 \begin{tikzpicture}[alt={A horizontal line starts at point A and extends to the right.}]
 \draw (0,0)--(4,0);
@@ -110,6 +111,25 @@ Time (s)&Speed (m/s)\\
                 and len(list(proof.glob("proof-*.png"))) == record["pages"], "Evidence mismatch")
     api.require(len(list(proof.glob("gray-*.png"))) == len(record["color_pages"]) == record["pages"]
                 and not any(c["review"] for c in record["color_pages"]), "Check grayscale proofs and palette")
+    missing = run / "missing-scripts.pdf"
+    with pdf.open(result) as d:
+        def attachment(suffix, token):
+            for i in range(1, d.xref_length()):
+                if d.xref_get_key(i, "F")[1].endswith(suffix):
+                    stream, = api.REF.findall(d.xref_get_key(i, "EF/F")[1])
+                    if token in d.xref_stream(int(stream)):
+                        return int(stream)
+            raise AssertionError(f"Missing {token} in {suffix}")
+
+        xml = attachment(".xml", b"msubsup")
+        tree = ET.fromstring(d.xref_stream(xml))
+        base, sub, sup = tree.find(".//{*}msubsup")
+        api.require(base.tag.endswith("}munder") and "".join(sub.itertext()).strip() in ("k", "𝑘")
+                    and "′" in "".join(sup.itertext()), "MathML lost a subscript or prime")
+        d.update_stream(attachment(".tex", b"underline"), rb"\(\underline{q}_k'\)")
+        d.update_stream(xml, b'<math xmlns="http://www.w3.org/1998/Math/MathML">'
+                        b'<munder><mi>q</mi><mo>_</mo></munder></math>')
+        d.save(missing)
     with pdf.open() as d:
         for v, expected in [(118, []), (119, ["Graphic #959595 on #FFFFFF below 3:1",
                                               "Text #777777 on #FFFFFF below 4.5:1"])]:
@@ -158,7 +178,8 @@ Time (s)&Speed (m/s)\\
     with pdf.open(result) as d:
         d[0].insert_image(pdf.Rect(30, 30, 50, 50), filename=str(work / "pages" / "001.png"))
         d.save(raster)
-    for target, count, reason in [(raster, 1, "Raster"), (result, 2, "TikZ count")]:
+    for target, count, reason in [(raster, 1, "Raster"), (result, 2, "TikZ count"),
+                                  (missing, 1, "dropped scripts")]:
         try:
             api.inspect_pdf(target, count)
         except ValueError as exc:
