@@ -1,9 +1,0 @@
-{
-  "email": {
-    "recipient": "REPLACE_WITH_YOUR_EMAIL"
-  },
-  "telegram": {
-    "bot_token": "REPLACE_WITH_YOUR_BOT_TOKEN",
-    "chat_id": "REPLACE_WITH_YOUR_CHAT_ID"
-  }
-}

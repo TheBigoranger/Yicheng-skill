@@ -1,6 +1,0 @@
-interface:
-  display_name: "Yicheng Coding Style"
-  short_description: "Yicheng code conventions and verification"
-  default_prompt: "Use $yicheng-coding-style to implement or review this code change with project conventions and risk-based verification."
-policy:
-  allow_implicit_invocation: true

@@ -1,16 +1,7 @@
 *
 !/.gitignore
-!/notify-me/
-!/notify-me/**
-!/notion-change-log/
-!/notion-change-log/**
-!/yicheng-coding-style/
-!/yicheng-coding-style/**
 !/lecpdf-to-ada-tex/
 !/lecpdf-to-ada-tex/**
-!/yicheng-writing-style/
-!/yicheng-writing-style/**
 
-/notify-me/notify_me.local.json
 **/__pycache__/
 *.py[cod]
