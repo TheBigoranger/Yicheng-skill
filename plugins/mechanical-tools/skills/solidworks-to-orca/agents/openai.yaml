@@ -1,3 +1,3 @@
 interface:
   display_name: "SolidWorks to OrcaSlicer"
-  short_description: "用独立子代理协调机械设计、用户验收和 OrcaSlicer 切片预览"
+  short_description: "用隔离的执行者与审查者协调设计、用户验收和切片预览"

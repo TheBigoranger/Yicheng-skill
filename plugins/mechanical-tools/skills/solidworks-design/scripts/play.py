@@ -1,4 +1,5 @@
 """Exercise a saved assembly through its inputs. Never infer linkage from animation."""
+from collections import Counter
 import json
 from decimal import Decimal, localcontext
 import math
@@ -79,10 +80,24 @@ def prepare(plan,revision):
     if moving:
         need(inputs==actuated and moving==excursion and tested & moving,'missing input, output excursion or restraint test')
         need(sum('drive' in s for s in plan['steps'])>=3,'sample intermediate travel, endpoint and return or next indexed state')
-        if mode=='index':
-            need(any(different(current[k],ZERO) for k in moving),'indexed step below twice the measurement tolerance')
-        need((mode=='return')==all(v==ZERO for v in current.values()),'check return or indexed end state')
+        if mode=='return':
+            need(all(v==ZERO for v in current.values()),'check return end state')
+        elif not any(different(current[k],ZERO) for k in moving):
+            # An angular index can close a full revolution. service.station checks every signed cycle.
+            need(any(error(row[k],ZERO)[1]>2*tol[1] for _,row in targets for k in moving),
+                 'indexed motion has no resolved final offset or angular excursion')
     return targets
+
+
+def pose(v):
+    need(isinstance(v,list) and len(v)==16 and all(type(x) in (int,float,Decimal) and math.isfinite(x) for x in v)
+         and abs(v[12]-1)<1e-8,'invalid native transform')
+    v=list(map(float,v))
+    rows=[v[i:i+3] for i in (0,3,6)]
+    need(all(abs(sum(x*y for x,y in zip(a,b))-(i==j))<1e-6 for i,a in enumerate(rows) for j,b in enumerate(rows)),'invalid native rotation')
+    a,b,c=rows
+    need(sum(c[j]*(a[(j+1)%3]*b[(j+2)%3]-a[(j+2)%3]*b[(j+1)%3]) for j in range(3))>0,'reflected pose')
+    return v
 
 
 def assess(plan,raw,revision):
@@ -105,14 +120,6 @@ def assess(plan,raw,revision):
             need(status[k]==3 or k in driven, f'{k}: passive probe inconclusive; test a proven input and independently check output load')
     need(len(raw['samples'])==len(targets),'incomplete trial')
     peaks={k:[0.,0.] for k in names}
-    def pose(v):
-        need(len(v)==16 and all(type(x) in (int,float,Decimal) and math.isfinite(x) for x in v) and abs(v[12]-1)<1e-8,'invalid native transform')
-        v=list(map(float,v))
-        rows=[v[i:i+3] for i in (0,3,6)]
-        need(all(abs(sum(x*y for x,y in zip(a,b))-(i==j))<1e-6 for i,a in enumerate(rows) for j,b in enumerate(rows)),'invalid native rotation')
-        a,b,c=rows
-        need(sum(c[j]*(a[(j+1)%3]*b[(j+2)%3]-a[(j+2)%3]*b[(j+1)%3]) for j in range(3))>0,'reflected pose')
-        return v
     at={}
     for i,((cmd,expected),sample) in enumerate(zip(targets,raw['samples']),1):
         at=plan['steps'][i-1].get('at',at)
@@ -141,6 +148,17 @@ def assess(plan,raw,revision):
     return dict(steps=len(targets),max_error_mm_deg=peaks)
 
 
+def references(refs,instances,*,manual=False):
+    paths=[Path(f).resolve(strict=True) for f in refs]
+    files=set(paths)
+    need(len({p.name.casefold() for p in files})==len(files),'use uniquely named Pack and Go files')
+    # A manual stamp may list each file once. A native study lists each instance.
+    names=Counter(p.name for p in paths)
+    expected=Counter(instances.values())
+    need(names==expected or (manual and names==Counter(expected.keys())),'wrong design references')
+    return {p.name:p for p in files}
+
+
 def exercise(assembly,refs,planfile,revision,out):
     plan=document(planfile.read_bytes())
     cmds=[cmd for cmd,_ in prepare(plan,revision)]
@@ -160,5 +178,5 @@ def exercise(assembly,refs,planfile,revision,out):
         raw=document(result.stdout)
     trace=out/'trial.json'
     trace.write_bytes(result.stdout)
-    need(set(raw['files'].values())=={Path(f).name for f in refs},'reference list changed in trial')
+    references(refs,raw['files'])
     return assess(plan,raw,revision),trace

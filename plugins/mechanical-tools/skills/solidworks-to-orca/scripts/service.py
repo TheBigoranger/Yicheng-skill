@@ -1,2 +1,2 @@
 from _legacy import load
-globals().update(load('solidworks-design', 'service.py', __name__))
+load('solidworks-design', 'service.py', __name__, forward=globals())

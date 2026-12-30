@@ -5,7 +5,7 @@
 | 插件 | 技能 | 用途 |
 | --- | --- | --- |
 | [lecture-tools](plugins/lecture-tools/skills/lecpdf-to-ada-tex/SKILL.md) | `lecpdf-to-ada-tex` | 将讲义 PDF 重建为可编辑、有结构标签的 LuaLaTeX，保留数学推导和图示 |
-| [mechanical-tools](plugins/mechanical-tools/skills/) | [solidworks-design](plugins/mechanical-tools/skills/solidworks-design/SKILL.md)、[orca-print-prep](plugins/mechanical-tools/skills/orca-print-prep/SKILL.md)、[solidworks-to-orca](plugins/mechanical-tools/skills/solidworks-to-orca/SKILL.md) | 机械方案、建模验证、设计验收和切片预览 |
+| [mechanical-tools](plugins/mechanical-tools/skills/) | [solidworks-design](plugins/mechanical-tools/skills/solidworks-design/SKILL.md)、[orca-print-prep](plugins/mechanical-tools/skills/orca-print-prep/SKILL.md)、[solidworks-to-orca](plugins/mechanical-tools/skills/solidworks-to-orca/SKILL.md) | 机械方案与打印计划的独立复核、建模验证、设计验收和切片预览 |
 | [shopping-tools](plugins/shopping-tools/skills/price-hunt/SKILL.md) | `price-hunt` | 核对同款、库存、优惠、配送和到手价 |
 
 ## 按宿主安装
@@ -57,6 +57,14 @@ agy plugin install ./plugins/shopping-tools
 - **机械**的检索、网格及走线检查使用 Python 标准库。设计和打印工作流需要宿主能创建不继承对话的独立任务。原生建模、运动和仿真需要 Windows 上相应的 SolidWorks、Interop、PowerShell 及所需模块，动画检查还用到 FFmpeg 和 FFprobe。OrcaSlicer MCP 及其官方技能需单独配置。离线 `--ad5m` 构建仅适用于匹配的 Adventurer 5M 预设，可用 `ORCASLICER_EXE` 指向程序绝对路径。预览流程不下发打印任务。
 - **比价**需要实时商品来源。地区和邮编取自当前用户提供的信息。试券取决于渠道权限和可恢复的隔离购物车。
 
+### Mechanical Tools 2.0.0
+
+三个机械技能一起升级。由 LLM 将原话整理成参数，另一位全新隔离的审查者对照原始需求逐项核实。主会话核对真实任务和摘要，通过后另派执行者。Python 校验结构、文件和工程数值。宿主无法隔离时，保留只读检查，停止需要独立复核的操作。
+
+- [机械设计](plugins/mechanical-tools/skills/solidworks-design/references/evidence.md)先复核再出卡。签认需同时提交 `--seen`、`--approve-option` 和 `--reply`。签认仅允许建模，打印导出另需本版成品验收和用户授权。
+- [打印准备](plugins/mechanical-tools/skills/orca-print-prep/references/print.md)用 `check.py print-plan FOLDER` 预检。生成走线回执和备用 `--ad5m` 构建均需 `--plan FOLDER`。旧版没有独立复核的自制件须回到设计阶段重新核验，已有文件仍可只读检查。
+- [交接校验](plugins/mechanical-tools/skills/solidworks-design/references/semantic.md)使用主会话原存的摘要和任务标识。旧接口的脚本仍位于 `solidworks-to-orca/scripts`，同样适用新的必需参数。
+
 ### 内置机械参考库
 
 [离线图鉴](plugins/mechanical-tools/skills/solidworks-design/library/atlas/index.html)内置于 solidworks-design。219 张结构卡都有预览，共 500 张图，其中 348 张对应 STEMFIE 规格。3,394 个 STEMFIE 规格可查型号表，另有 65 张标准件尺寸表。部分规格只有数据和原站链接。[选型指南](plugins/mechanical-tools/skills/solidworks-design/library/atlas/selection.md)保留锁扣与榫卯的移植要点。
@@ -88,6 +96,7 @@ python scripts/search.py --fetch snap_pin --render --json
 python -B check.py
 python -B -m unittest discover -s plugins/mechanical-tools/skills/solidworks-design/scripts
 python -B -m unittest discover -s plugins/mechanical-tools/skills/orca-print-prep/scripts
+python -B -m unittest discover -s plugins/mechanical-tools/skills/solidworks-to-orca/scripts
 python -B .cursor/skills/verify-lecpdf/check.py
 ```
 

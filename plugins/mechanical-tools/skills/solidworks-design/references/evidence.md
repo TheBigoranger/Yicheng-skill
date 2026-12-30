@@ -8,20 +8,40 @@ $c = Join-Path $SkillDir 'scripts/check.py'
 
 ## 方案确认
 
-每版每方案独立目录。`request.txt` 原样留需求、补充答复与失效史。`proposal.json` 示例如 `{"option":"B","material":"PETG","names":{"销":"Gate-1","导套":"Cover-1"}}`。按原文和工程依据独立填 `criteria.json`，禁从试跑反填。展示后冻结这三份文件与 `review.md`，确认原话由脚本另存 `approval.json`，不得追加到已展示的需求文件。
+每版每方案独立目录。`proposal.json` 示例 `{"option":"B","material":"PETG","names":{"销":"Gate-1","导套":"Cover-1"},"drawings":["front.svg","section.png"]}`。列全本次展示的自包含图。人工核对图意、外链与展示内容。
+
+`criteria.json` 按原话和工程依据填写，配置用 `configuration`，工况别名如 `"case_names":{"高温":"hot"}`。不得从试跑反填。按[独立语义复核](semantic.md)交接后出表。
 
 ```powershell
 $a = Join-Path (Split-Path $c) approval.py
 $review = python -B -X utf8 $a . | ConvertFrom-Json
 ```
 
-随图展示 `review.md`，逐条核原文、对象、工况、单位、限值、容差和假设。脚本仅识别部分表达。冲突改后重出表，歧义先澄清。
-
-仅收到用户明确答复后，使用主会话转交的展示时摘要 `$seen`（生成表时的 `$review.sha256`）与答复原话 `$reply` 留证。不得用当前重算值替代展示时摘要。禁代签。旧版缺记录须补确认。仅授权建模。
+展示全部登记图和 `review.md`，主会话留存每版每方案的 `$review.sha256`。LLM 确认用户明确同时同意方案与判据后，转交原摘要、所选方案及答复原话。含糊、附条件或变更不签。
 
 ```powershell
-python -B -X utf8 $a . --seen $seen --reply $reply
+python -B -X utf8 $a . --seen $seen --approve-option $option --reply $reply
 ```
+
+签认后立即交回 `approval_sha256`，主会话独立留存，首次建模及续办按[复核交接](semantic.md)核对。冻结整套文件。旧版缺独立复核时只作历史留存，新版重提取、重审、重签。禁给旧采样补签。
+
+## 结构化检查
+
+额外约束写在 `criteria.json` 的 `checks`。按需求组合，步号从 1 起，单位用 mm、°、ms、N、Nmm、MPa。以下各行独立举例。
+
+| 字段 | 数据和约束 |
+|---|---|
+| `ms_steps` | `[1,3]` 表示这两步的 `sample_ticks` 为毫秒，另取同步传感器时钟。 |
+| `step_moves`、`step_turns` | 每行为 `[步号,动件,参考件,局部轴,有向增量,容差]` 的数组。平移轴 1…3，转动轴 4…6。用 `strokes` 列同一基准和轴的相邻端点，初态和已批准回位按零。 |
+| `cycle_moves` | 用 strokes 的六列格式列出每圈工作峰值，适用于逐圈起点、方向和超调。仅核端点用 strokes。 |
+| `zero_moves`、`zero_angles` | 同上六列，目标为零。仅限指定的回位步、固定参考件和已有工作轴，单独校验回零容差。 |
+| `returns_at`、`away_at` | 如 `{"Lever":[4,8]}`。前者要求在所列 `cycle_ends` 回位，后者要求指定步末保持在回零容差外。不可冲突。 |
+| `cycle_returns`、`final_returns` | `["Lever"]`，分别指每圈末回位、最后一次驱动回位并保持至试推结束。 |
+| `return_windows` | 如 `[["Lever",2,6]]`，第 2 至 5 步至少有一个共同驱动步末满足回位。 |
+| `home_defines_cycle` | 仅 index，值 true。运动计划中全部输入回零的驱动步必须与 `cycle_ends` 完全一致。 |
+| `turns_per_cycle`、`turns_at` | 如 `{"Knob":360}`、`{"Knob":{"5":[450,0.2]}}`。前者核每圈有向角及总和，后者核指定步累计角与容差，必须声明 `turns`。 |
+| `index_at`、`index_totals` | `{"Slide":{"3":[2,0.05]}}` 和 `{"Slide":[4,0.10]}`。分别指中间圈末和末圈累计进位及其独立容差。 |
+| `travel_limits` | 如 `{"Slide":[["Base",1,false,false,"","maximum",5]]}`，每行为参考件、轴、逐圈布尔值、有符号布尔值、方向、比较关系、限值。false 表示累计或幅值。幅值方向用空串、+、-，有符号用空串。上限 maximum 或 less，非正有符号下限 minimum 或 greater。仅用于全程或逐圈包络。 |
 
 ## 可打印性
 
@@ -32,6 +52,8 @@ python -B -X utf8 $a . --seen $seen --reply $reply
 
 ## 捏合卡扣
 
+卡扣按实例和适用工况列限值。单件示例 `"clip_targets":{"part":{"tight":{"stress":30,"deflection":0.4,"travel":2,"pinch":18,"engagement":0.2,"pullout":30}}}`。排除依据示例 `"na":{"clip":{"part":{"loose":"该工况已拆下"}}}`。
+
 按载荷、公差和层向先定 loads.required.csv，再出 loads.csv 和完整原表。UTF-8 表头
 
 ```text
@@ -39,7 +61,7 @@ revision,case,scope,metric,unit,bound,limit,column,reduce,min_cycles
 revision,cad_sha256,case,metric,actual,unit,bound,limit,source,source_sha256,column,reduce
 ```
 
-原始采样保留时钟和幅值。通道按指标或指标_单位。捏合用 `left_ms,right_ms,left_N,right_N,pinch_total_N`。独立抗拔容量用 `capacity_N`。曲线用 `force_N` 或 `pullout_N`，`reduce=peak`，`travel_mm` 自锁止起采，`released` 失锁置 1、复锁置 0。判据例 `"pullout":{"limit":30,"min_cycles":2}`。原表带 revision,cad_sha256,case，装配加 instance,configuration。
+原始采样保留时钟和幅值。通道按指标或指标_单位。捏合用 `left_ms,right_ms,left_N,right_N,pinch_total_N`。独立抗拔容量用 `capacity_N`。曲线用 `force_N` 或 `pullout_N`，`reduce=peak`，`travel_mm` 自锁止起采，`released` 失锁置 1、复锁置 0。判据例 `"pullout":{"limit":30,"min_cycles":2}`。原表带 revision,cad_sha256,case,configuration，装配加 instance。
 
 ```powershell
 python -B -X utf8 $c clip R2 clip.SLDPRT loads.csv limits
@@ -73,7 +95,7 @@ use.json 用完整 Name2。总装轴下相对初态的位移 mm 与绕实例原�
 }
 ```
 
-clip 按 Name2 映射回执路径。判据例 `"clip_targets":{"Gate-1":{"tight":{"stress":30,"deflection":0.4,"travel":2,"pinch":18,"engagement":0.2,"pullout":30}}}`。CAD 指纹取 `(Get-FileHash 文件).Hash.ToLower()`。
+clip 按 Name2 映射回执路径。CAD 指纹取 `(Get-FileHash 文件).Hash.ToLower()`。
 
 criteria.json
 
@@ -98,7 +120,7 @@ criteria.json
   "na":{},
   "rules":[{"id":"tooth","kind":"gap","a":"Gate-1","b":"Cover-1","point_a_mm":[0,0,0],"point_b_mm":[0,0,0],"axis_b":[1,0,0],"offset_mm":-1.5,"steps":[2,3,4,5],"limit":0.2},{"id":"push","kind":"start","faces":2,"limit":8,"steps":[1,6]},{"id":"back","kind":"min","unit":"N","limit":5,"steps":[3]},{"id":"side","kind":"min","unit":"N","limit":4,"steps":[4]}],
   "clip_targets":{},
-  "strokes":[[2,"Gate-1","Cover-1",1,2,0.05]]
+  "strokes":[[2,"Knob-1","Base-1",1,4,0.05],[2,"Gate-1","Cover-1",1,2,0.05]]
 }
 ```
 
@@ -114,12 +136,19 @@ design.json
 }
 ```
 
-- reverse、side 为步号、施推件、轴（±1…3 平移 N，±4…6 旋转 Nmm）、保持规则 id。按障碍和换向定 pitch，另查连续碰撞。进位 `"index":{"Gate-1":[1,2,0.05]},"cycle_ends":[4,8],"index_basis":{"Gate-1":{"relative_to":"Cover-1","monotone":true}}` 按参考件局部轴、有向目标和容差测。strokes 为步号、活动件、参考件、局部轴、相对初态目标与容差 mm。回位也验中途行程。整转 `"turns":{"Knob-1":[3,360]}` 附 Knob-1_deg 连续累计角和中间点。
-- 采样前 `python -B -X utf8 $c stamp design.json use.json Base.SLDPRT Cover.SLDPRT Knob.SLDPRT Gate.SLDPRT`。原表带 revision,cad_sha256,case,step,stage，装配加 setup_sha256。禁旧表补签。各通道原时标统一用 x_ms 或 x_tick 和公共 tick。加密点重复 step，gap 同步给 x_measured_mm。x 换规则 id，注明来源，勿补零。
-- gap 用 B 局部轴，点坐标 mm。offset_mm 加 A 相对 B 的有向投影，扣 x_fit_mm 和 x_flex_mm。反向限上界。
-- hold、start、return 逐面用 x_mu1、x_normal1_N。后两项加 x_resist_N，return 加 x_drive_N。线性预压见 part --help。min、max 读 x_单位。无关项在 na 按 fit、flex、friction 给理由。
-- 仅实物互锁用 exclusive。反推侧推并发时锁中用 `"joint":"joint"`。斜交力、混合力和力矩另核，缺依据停。 同时加载时记录同刻的完整分量，勿合并错峰极值。
-- 单件 design.json 例 `{"cad_sha256":"填零件指纹","source":"service.csv","clip":null}`。配合运动不证摩擦或弹性，核原生研究、反力与事件，禁手推冒充自复位。
+- reverse、side 为步号、施推件、总装轴（±1…3 平移 N，±4…6 旋转 Nmm）、保持规则 id。联合加载另核施力件、方向、加载向量、实际时刻及其与试推步骤的关联，不能仅靠两个载荷通道的数值达标认定已实际联合施力。旋转试推按闭锁姿态到目标姿态的相对旋转求有向最短转角，避免 180° 歧义。总装旋转向量须由旋转矩阵复合求得，不能直接相加。按障碍和换向定 pitch，另查连续碰撞。
+- 每个输入声明相对固定基准的工作行程。strokes 为步号、活动件、参考件、局部轴、相对初态有向目标、容差。1…3 是 X/Y/Z 平移 mm，4…6 是绕 X/Y/Z 转角 °。逐次列工作端点及别名，独立核查偏轴。
+- 采样点间的极值、横摆及其他自由度另核。独立功能行程分别登记。
+- 区分必须回位、禁止回位与无需回位。核清动件、触发端点、适用步末及持续条件。步内轨迹、复位力和复位时间单列。基准、观察方向或相对上步的方向不清时先问。
+- 多次往返列全各圈工作端点和 cycle_ends，试探步不重设进位起点。用户另给总量和总容差时，保留与逐圈公差的双重约束。
+- 进位示例 `"index":{"Gate-1":[1,2,0.05]},"cycle_ends":[4,8],"index_basis":{"Gate-1":{"relative_to":"Cover-1","monotone":true}}`。角进位按局部轴，核完整相对姿态。跨越 ±180° 加密，角度有歧义时细分原生运动步，仅加密 CSV 无效。
+- 单向整转 `"turns":{"Knob-1":[3,720]}` 用总装轴 1…3，附 Knob-1_deg 连续累计角与中间点。仅规定总量时不推定各圈等分。区分摆动、整转和从动件进位。
+- 装配采样前 `python -B -X utf8 $c stamp design.json use.json Base.SLDPRT Cover.SLDPRT Knob.SLDPRT Gate.SLDPRT`。重复引用按文件或实例传路径，映射逐实例登记。原表含 revision,cad_sha256,case,step,stage，装配加 setup_sha256，单件加 configuration。严禁补签补零。加密点重复 step，保留公共 tick 与通道时标 x_ms 或 x_tick。毫秒采样用同步 sensor_ms，lag_ms 是时长。查原时钟和换算依据。
+- gap 用 B 局部轴，点坐标 mm。offset_mm 加 A 相对 B 的有向投影，扣 x_fit_mm 和 x_flex_mm。反向限上界。单件无轨迹时以表中名义偏置为基准。扣损后的 actual 不能代替原生尺寸或实物测量。
+- hold、start、return 均列摩擦面数 faces，逐面用 x_mu1、x_normal1_N。后两项加 x_resist_N，return 加 x_drive_N。仅 return 可取零面。单面线性 hold 可给正的名义预压量 preload_mm，配 x_rate_N_per_mm、x_mu1、x_fit_mm、x_flex_mm，免填法向力。min、max 需声明 unit 并读 x_单位。审批前为未覆盖的 fit、flex、friction 在 na 中逐项给理由。
+- min、max 载荷以 N、Nmm 记非负幅值，位移、转角、净隙和净回复力有符号。先核力的方向、保留原始反力和换算依据。独立时长与采样时钟分列。
+- 仅实物互锁用 exclusive。反推侧推并发时，用 `"joint":"total","components":{"reverse":"u","side":"v"}` 替换锁中的 exclusive。另设同一步生效的两条 max 规则 u、v 和合力规则 `{"id":"total","kind":"resultant","mode":"simultaneous","components":["v","u"],"angle_deg":90,"unit":"N","limit":8,"steps":[4]}`。按方向把反推下限用于 u、侧推下限用于 v，分量列表次序不限。核对真实轴与采样通道。记录同刻的完整分量，勿合并错峰极值。斜交力、混合力和力矩另核，缺依据停。
+- 单件 design.json 例 `{"cad_sha256":"填零件指纹","configuration":"Default","source":"service.csv","clip":null}`。配置须与判据、每行原表及关联卡扣回执一致。配合运动不证摩擦或弹性，核原生研究、反力与事件，禁手推冒充自复位。
 
 ## 送验
 
@@ -134,6 +163,8 @@ python -B -X utf8 $c verify R2 motion/evidence.json motion
 ```
 
 看 frames.png，在 marks.json 填 base、moving 的 Name2 与三处 native_s。points 每帧以 480×270 左上为零，依次标基准件三个不共线棱角与活动件同一实体点，核对原生与视频。用正交固定近景，遮挡、微动、视差或首尾重合就换机位分段。
+
+motion 前重开已保存总装，激活批准配置，逐实例核对原生 Name2、完整引用路径和配置。保留 study.json、trial.json、视频、标记、截图及原表。缺快照重跑 motion。
 
 ## 新归档
 

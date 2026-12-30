@@ -10,22 +10,9 @@ from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
 import orca
-from paths import digest, snapshot, preview, heat_only
-
-
-def need(ok, message):
-    if not ok:
-        raise ValueError(message)
-
-
-def document(blob):
-    def unique(pairs):
-        result={}
-        for key,value in pairs:
-            need(key not in result,'duplicate JSON key: '+key)
-            result[key]=value
-        return result
-    return json.loads(blob,object_pairs_hook=unique)
+import print_plan
+from paths import digest, snapshot, preview, tuning_only, positive
+from semantic_gate import require as need, load_json as document
 
 
 def handoff(data, out):
@@ -40,8 +27,10 @@ def handoff(data, out):
         return '、'.join(' '.join(item.split()) for item in items) or '无'
     limits = '，'.join(f"{axis} [{lo:.3f}, {hi:.3f}]" for axis,lo,hi in
                        zip('XYZ', envelope['min_mm'], envelope['max_mm']))
+    link='只读原件 3MF' if data.get('mode')=='inspect' else '可编辑 3MF'
     lines = [f"## {data['revision']} · 盘 {data['plate']}", "",
-             f"[可编辑 3MF]({project.as_uri()})", "",
+             f"检查范围为 {data.get('scope','single')}，挤出与预览仅核本盘。", "",
+             f"[{link}]({project.as_uri()})", "",
              f"共 {plate['layers']} 层，预计 {plate['seconds']} 秒，耗材 {plate['grams']} g。", "",
              f"    对象  {labels(plate['objects'])}", f"    警告  {labels(plate['warnings'])}", "",
              f"逐层挤出中心线范围（mm）为 {limits}。"
@@ -75,6 +64,9 @@ def verify(receipt, revision, action, plate=None):
     need(receipt.name == 'evidence.json' and data['action'] == action, 'wrong evidence type')
     need(data.get('format')==3, 'old receipt, rerun checks with raw evidence')
     if action == 'paths':
+        plan,token,bindings=print_plan.read(data.get('plan'))
+        need(token==data.get('candidate_sha256') and plan['mode']==data.get('mode') and
+             bindings.items()<=data['files'].items(), 'missing or changed reviewed print plan')
         need(data['gcode_sha256'] and data['segments'] and all(data['segments'].values()), 'missing toolpaths')
     need(revision == data['revision'], 'wrong revision')
     need(plate == data.get('plate'), 'wrong or missing plate')
@@ -89,12 +81,30 @@ def verify(receipt, revision, action, plate=None):
         sliced=data.get('sliced')
         if sliced:
             need(sliced in data['files'] and data['plate_slice'] in data['files'], 'missing native slice evidence')
-        target=plate if any(p.get('sliced') is False for p in data['plates']) else None
+        scope=data.get('scope')
+        need(scope in ('selective','single','whole'), 'missing verification scope')
+        need((scope=='selective')==bool(data.get('baseline')) and
+             (scope=='selective' or not data.get('approved')), 'invalid baseline for scope')
+        need(scope!='single' or len(data['plates'])==1,'single scope needs one plate')
+        target=plate if scope=='selective' else None
         job=orca.inspect(Path(data['project']),sliced=sliced,target=target)
         need(job['plates']==data['plates'] and job['settings']==data['settings'], 'slice metadata changed')
         if sliced:
             check_native(data['plate_slice'],job['plates'])
         need(data['snapshot']==snapshot(Path(data['project']),plate,sliced,screen=True), 'stale slice evidence')
+        original=None
+        if target:
+            baseline=Path(data['baseline'])
+            approved=Path(data['approved']) if data.get('approved') else None
+            checked={str(f):digest(f) for f in (baseline,approved) if f}
+            original=compare(argparse.Namespace(baseline=baseline,approved=approved,project=Path(data['project']),mcp=sliced,
+                                       revision=revision,plate=plate),data['snapshot'],checked)
+            need(checked.items()<=data['files'].items(), 'incomplete baseline evidence')
+        print_plan.match(plan,job,plate,revision,scope,original,sliced)
+        row=next(p for p in job['plates'] if p['plate']==plate)
+        fresh=preview(Path(data['project']),row,map(int,data['segments']),out,sliced,verify=True)
+        need(fresh['gcode_sha256']==data['gcode_sha256'] and fresh['gcode']==data['gcode'] and
+             {str(k):v for k,v in fresh['segments'].items()}==data['segments'], 'preview segments differ')
     elif action=='copy':
         need(data['source'] in data['files'] and data['snapshot']==snapshot(Path(data['source']),plate),'invalid plate baseline')
     return data
@@ -108,8 +118,26 @@ def compare(a, current, files):
     need(prior['protected']==current['protected'], 'non-target plate or shared settings changed')
     files.update(base['files'])
     if prior['layout'] != current['layout']:
-        source = a.mcp[0] if a.mcp else a.project
-        need(prior.get('movement') != current['movement'] or heat_only(source,a.plate,prior,current), 'changed layout with stale G-code; re-slice target')
+        need(getattr(a,'mcp',None) or prior['local_settings']==current['local_settings'],
+             'changed local object settings require a separate sliced export with matching settings')
+        if prior['tuning']['travel_speed']!=current['tuning']['travel_speed']:
+            need(current['nominal_moves']>0,'changed travel speed missing from XY travel moves')
+            old=prior['tuning']['travel_speed']
+            if old is not None:
+                feed=60*positive(old,'old travel speed')
+                need(not any(math.isclose(f,feed,abs_tol=.001) for f in current['other_feeds']),
+                     'old travel speed still present in XY travel moves')
+        changed=all(prior.get(k)!=current[k] for k in ('movement','all_extrusions'))
+        # Only a screened original can establish that the model toolpath changed.
+        if prior.get('movement'):
+            try:
+                orca.inspect(original,target=a.plate,preserve_others=bool(getattr(a,"mcp",None)))
+                if changed:
+                    snapshot(original,a.plate,screen=True,positions=True)
+            except (ValueError,KeyError,ParseError,BadZipFile) as err:
+                raise ValueError(f'invalid slice baseline: {err}') from err
+        same_path=prior.get('movement')==current['movement']
+        need(changed or (same_path and tuning_only(prior,current)), 'changed layout with stale G-code; re-slice target')
         need(a.approved, 'changed target needs an approved pre-slice copy receipt')
     if a.approved:
         plan=verify(a.approved,a.revision,'copy',a.plate)
@@ -120,11 +148,18 @@ def compare(a, current, files):
         need(plan['snapshot']['layout']==current['layout'] and plan['snapshot']['protected']==current['protected'],
              'final placement or settings differ from approved input')
         files.update(plan['files'])
+    return original
 
 
 def run(a):
     if a.action == 'verify':
         return verify(a.receipt,a.revision,a.kind,a.plate)
+    if a.action in ('print-plan','paths'):
+        plan,token,bindings=print_plan.read(getattr(a,'plan',None))
+        if a.action=='print-plan':
+            return dict(candidate_sha256=token,**plan)
+        if plan['scope']=='selective':
+            need(a.baseline,'selective edits require --baseline with the original copy receipt')
     out = a.out.resolve()
     out.mkdir(parents=True,exist_ok=False)
     inputs = [getattr(a,k).resolve() for k in ('project','baseline','approved') if getattr(a,k,None)]
@@ -138,6 +173,9 @@ def run(a):
         need(digest(copy)==files[str(a.project.resolve())], 'copy mismatch')
         data.update(plate=a.plate,mcp_plate=int(a.plate)-1,source=str(a.project.resolve()),work=str(copy))
     elif a.action == 'paths':
+        data.update(plan=str(Path(a.plan).resolve()),candidate_sha256=token,mode=plan['mode'])
+        files.update(bindings)
+        whole=getattr(a,'all_plates',False)
         need(a.project.suffix.lower()=='.3mf','expected editable 3MF')
         need(not a.approved or a.baseline, 'approved input needs original baseline')
         sliced=None
@@ -152,10 +190,17 @@ def run(a):
         need(plate, 'unknown plate')
         current=snapshot(a.project,a.plate,sliced,screen=True)
         data.update(snapshot=current,project=str(a.project.resolve()))
+        original=None
         if a.baseline:
-            compare(a,current,files)
+            need(not whole,'selective and whole-job scopes conflict')
+            data.update(scope='selective',baseline=str(a.baseline.resolve()))
+            if a.approved:
+                data['approved']=str(a.approved.resolve())
+            original=compare(a,current,files)
         else:
-            need(len(result['plates'])==1 or a.all_plates, 'need copy receipt for an external multi-plate edit')
+            need(len(result['plates'])==1 or whole, 'need copy receipt for an external multi-plate edit')
+            data['scope']='whole' if whole else 'single'
+        print_plan.match(plan,result,a.plate,a.revision,data['scope'],original,sliced)
         data.update(plate=a.plate,plates=result['plates'],settings=result['settings'])
         data.update(preview(a.project,plate,a.layers,out,sliced))
     for f in out.iterdir():
@@ -176,6 +221,7 @@ def run(a):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest='action',required=True)
+    actions.add_parser('print-plan',help='validate reviewed print parameters before work').add_argument('plan',type=Path)
     for name in ('copy','paths','verify'):
         p = actions.add_parser(name)
         p.add_argument('revision')
@@ -188,6 +234,7 @@ def main():
             p.add_argument('plate')
             p.add_argument('out',type=Path,help='new evidence directory')
         if name == 'paths':
+            p.add_argument('--plan',type=Path,required=True,help='reviewed print plan directory')
             p.add_argument('--mcp',type=Path,nargs=2,metavar=('SLICED_3MF','PLATE_SLICE_JSON'),
                            help='Match project_save with project_export sliced_3mf and the plate_slice JSON result. Omit for embedded G-code (orca.py --help).')
             p.add_argument('--approved',type=Path,help='pre-slice copy receipt of authorized target layout')

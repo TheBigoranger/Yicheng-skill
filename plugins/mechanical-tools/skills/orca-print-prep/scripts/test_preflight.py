@@ -65,6 +65,10 @@ START = b'G90\nM83\nG1 X-1 Y0 Z0.2\n;LAYER_CHANGE\nG1 X1 E1\n;LAYER_CHANGE\n'
 
 
 class Extrusion(unittest.TestCase):
+    def test_empty_intermediate_layer(self):
+        with self.assertRaisesRegex(ValueError,'layer 2'):
+            draw(BytesIO(START+b';LAYER_CHANGE\nG1 Y3 E1\n'),[1,3],config=BED)
+
     def test_absolute_e_reset_park_and_hop(self):
         code = START + b'G1 Z11\nG1 Z1\nM82\nG92 E0\nG1 Y3 E1\nG1 Z15\nG1 X50 E0\n; max_z_height: 1.00\n'
         _, layers, limits = draw(BytesIO(code), [1], config=BED)
