@@ -1,6 +1,7 @@
 ---
 name: lecpdf-to-ada-tex
 description: Use when handwritten, scanned or digital lecture PDFs need faithful, editable course notes, accessible tagged LaTeX, TikZ redraws or source-based revisions.
+disable-model-invocation: true
 ---
 
 # Reconstruct a lecture a student can follow
