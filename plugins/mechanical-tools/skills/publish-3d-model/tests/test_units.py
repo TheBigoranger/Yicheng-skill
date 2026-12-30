@@ -1,9 +1,11 @@
 """Privacy scan and STL comparison, a few seconds:
   uv run --with numpy --with scipy --with trimesh --with manifold3d --with rtree --with pillow --with shapely --with mapbox-earcut python tests/test_units.py"""
-import sys,tempfile,zlib
+import os,sys,tempfile,zlib
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
+os.environ['PUBLISH_3D_CONFIG']=str(Path(__file__).parents[1]/'config.example.json')
 import privacy as p,solidworks as s,trimesh as tm
+p.CONFIG.update(private_words=['ethan','@gmail'],printer_words=r'(?<![A-Za-z0-9])AD5M|Adventurer ?5|Flashforge')
 def z(t):c=zlib.compressobj(9,8,-15);return c.compress(t)+c.flush()
 u=lambda t:t.encode('utf-16-le')
 for t in(rb'D:/Models/private/case.stl',rb'\\nas\share\case.stl',b'Flashforge Adventurer 5M',b'at 192.168.1.30.',b'10.0.0.37:80',b'172.20.1.5',b'/home/maker/x',rb'D:\Work\clamp\a.sldprt',u('ethan'),u('x 10.0.0.37'),u('E:\\项目\\夹子'),u('D:/Models/private/case.stl'),b'\1'+u(r'\\nas\share\case.stl'),rb'C:\_work\secret\local.stl',u(r'C:\_work\secret\local.stl'),rb'C:\_work\secret.stl',u('E:/项目/夹子.stl'),b'D:/Lab (2025)/Case.stl',b'jane.doe@alumni.uci.edu',b'Xu <xu@uci.edu>',b'jane@proton.me',b'ben@u.washington.edu',u(r'\\nas\设计\Martin\vise.SLDPRT'),r'\\nas\设计\Martin\vise.SLDPRT'.encode(),u(r'\\nas\설계\Martin\vise.SLDPRT'),r'\\nas\설계\Martin\vise.SLDPRT'.encode(),u(r'D:\Модели\Мария\a.stl'),u('EthanBoardVise.SLDPRT'),b'EthanBoardVise',b'MyEthan.stl',b'a@studio.design',rb'Source: \\nas\3D Models\Clients\vise.stl',u('\\\\nas\\3D Models\\Clients\\vise.stl'),u('j.smith@outlook.co.uk'),b'123456789@qq.com',u('123456789@qq.com'),'E:/项目/夹子.stl'.encode(),b'x AD5M x',u('AD5M'),b'maker@gmail.com'):assert p.hits(t),t

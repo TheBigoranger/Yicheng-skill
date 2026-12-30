@@ -1,6 +1,6 @@
 # Yicheng Skills
 
-This repository holds three plugins that you can install separately. Between them they contain six skills, and every host uses the same source files. While the repository is private, make sure your terminal can read `TheBigoranger/Yicheng-skill` before you install.
+This repository holds three plugins that you can install separately. Between them they contain six skills, and every host uses the same source files.
 
 | Plugin | Skills | What it does |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ claude plugin install shopping-tools@yicheng-skill
 
 ### Cursor and Antigravity
 
-Use an existing copy of the repository or clone it first. For a private repository, you can also run `gh repo clone TheBigoranger/Yicheng-skill` with a signed-in GitHub CLI.
+Use an existing copy of the repository or clone it first.
 
 ```sh
 git clone https://github.com/TheBigoranger/Yicheng-skill.git
@@ -56,9 +56,11 @@ For **Cursor**, the [marketplace manifest](.cursor-plugin/marketplace.json) defi
 - **Lectures** need Python 3.10+, PyMuPDF and a LuaLaTeX that supports tagging, LuaMML, unicode-math and TikZ. Someone still has to check the reading order and semantics by hand. `.cursor/skills/verify-lecpdf` is for maintainers' regression tests and is not installed with the plugin.
 - **Mechanical** search, mesh and toolpath checks use the Python standard library. The design and print workflows need a host that can start separate tasks that don't inherit the conversation. Native modelling, motion and simulation need Windows with the matching SolidWorks, Interop, PowerShell and required modules. Animation checks also use FFmpeg and FFprobe. Set up the OrcaSlicer MCP and its official skill separately. The offline `--ad5m` build works only with matching Adventurer 5M presets, and `ORCASLICER_EXE` can give the absolute path to the program. The preview workflow never sends a print job.
 - **Price comparison** needs live product sources. The region and postcode come from what the current user provides. Testing coupons depends on what the retailer channel permits and on having an isolated cart that can be restored.
-- **Model publishing** needs Windows, SolidWorks, uv, Node.js, Git, SSH, the `humanizer` skill, and Claude in Chrome signed in to Printables. The website repository, Raspberry Pi host and private terms are set in the skill's `config.json`, which only fits the repository owner's setup.
+- **Model publishing** needs Windows, SolidWorks, uv, Node.js, Git, SSH, the `humanizer` skill, and Claude in Chrome signed in to Printables. The website repository, Raspberry Pi host and private terms are set in `~/.config/publish-3d-model/config.json`. Copy the skill's `config.example.json` there and fill it in. The skill is written for the repository owner's website.
 
-### Mechanical Tools 2.3.0
+### Mechanical Tools 2.4.0
+
+Version 2.4.0 moves the personal settings of `publish-3d-model` out of the repository. Before you upgrade, copy your `config.json` to `~/.config/publish-3d-model/`.
 
 Version 2.3.0 adds two scripts to `solidworks-design`. `sweep.py` checks a whole insertion path for interference from STEP files. `stress.py` runs a linear stress analysis of one part with NGSolve. The skill's rules do not call them yet. Both run through uv and need no SolidWorks, and exit with code 2 and a reason when a library or an input is missing.
 
@@ -72,7 +74,7 @@ Version 2.1.0 added `publish-3d-model`, which used to be the separate `publishin
 
 ### Built-in mechanical library
 
-The [offline atlas](plugins/mechanical-tools/skills/solidworks-design/library/atlas/index.html) ships with solidworks-design. All 219 structure cards have previews. There are 500 images in total, 348 of them for STEMFIE variants. You can look up 3,394 STEMFIE variants in the model table, and there are 65 dimension tables for standard parts. Some variants have only data and a link to the original site. The [selection guide](plugins/mechanical-tools/skills/solidworks-design/library/atlas/selection.md) keeps the notes on adapting latches and joinery.
+The [offline atlas](plugins/mechanical-tools/skills/solidworks-design/library/atlas/index.html) ships with solidworks-design. Of the 219 structure cards, 209 have previews. There are 490 images in total, 348 of them for STEMFIE variants. You can look up 3,394 STEMFIE variants in the model table, and there are 65 dimension tables for standard parts. Some variants have only data and a link to the original site. The [selection guide](plugins/mechanical-tools/skills/solidworks-design/library/atlas/selection.md) keeps the notes on adapting latches and joinery.
 
 Run these commands from the repository root. The atlas is written in Chinese, so search with Chinese keywords (the first example means "cam quick lock") or a part number. Searches run offline. Only `--fetch` goes online, and only when the file isn't cached.
 
@@ -93,7 +95,7 @@ python scripts/search.py --fetch snap_pin --render --json
 
 Keep notes and test pieces outside the repository. Store each note as `function/revision/note.md`, with `preview.png` in the same folder. Pass `--notes DIR` or set `SOLIDWORKS_NOTES` to search them along with the atlas, or use `--no-notes` to leave them out. You can also set `notes` and an optional absolute `openscad` path in `mechanical-atlas/config.json` under `APPDATA`, `XDG_CONFIG_HOME` or `~/.config`. Command-line options override environment variables, which override the config file. You can still point to a full older atlas with `--library DIR` or `SOLIDWORKS_LIBRARY`.
 
-**Keep this repository private.** The atlas contains third-party previews. Some sources limit them to non-commercial use or don't state that redistribution is allowed. Check the [sources and licences](plugins/mechanical-tools/skills/solidworks-design/library/atlas/sources.md) before you publish the repository or share it elsewhere.
+The atlas contains third-party previews under their own licences, and some allow only non-commercial use. Check the [sources and licences](plugins/mechanical-tools/skills/solidworks-design/library/atlas/sources.md) before you reuse them. Ten cards have no preview because their sources don't clearly allow redistribution.
 
 ## Maintenance checks
 

@@ -1,0 +1,21 @@
+{
+  "site_repo": "https://github.com/you/your-site.git",
+  "site_url": "https://www.example.com",
+  "site_page": {
+    "en": "/project/3d-models/",
+    "zh": "/zh/project/3d-models/"
+  },
+  "pi": {
+    "host": "ssh-alias",
+    "dir": "/var/www/site",
+    "tmux": "deploy"
+  },
+  "private_words": [
+    "jane doe",
+    "janedoe",
+    "@gmail"
+  ],
+  "printer_words": "Your printer|Its short name",
+  "license": "CC BY 4.0",
+  "known_test_failures": []
+}
