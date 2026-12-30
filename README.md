@@ -58,7 +58,9 @@ For **Cursor**, the [marketplace manifest](.cursor-plugin/marketplace.json) defi
 - **Price comparison** needs live product sources. The region and postcode come from what the current user provides. Testing coupons depends on what the retailer channel permits and on having an isolated cart that can be restored.
 - **Model publishing** needs Windows, SolidWorks, uv, Node.js, Git, SSH, the `humanizer` skill, and Claude in Chrome signed in to Printables. The website repository, Raspberry Pi host and private terms are set in the skill's `config.json`, which only fits the repository owner's setup.
 
-### Mechanical Tools 2.2.0
+### Mechanical Tools 2.3.0
+
+Version 2.3.0 adds two scripts to `solidworks-design`. `sweep.py` checks a whole insertion path for interference from STEP files. `stress.py` runs a linear stress analysis of one part with NGSolve. The skill's rules do not call them yet. Both run through uv and need no SolidWorks, and exit with code 2 and a reason when a library or an input is missing.
 
 Version 2.2.0 makes `solidworks-design` run cheap checks such as wall thickness before interference and simulation. After a change, it repeats only the checks that change affects.
 
@@ -98,6 +100,7 @@ Keep notes and test pieces outside the repository. Store each note as `function/
 ```sh
 python -B check.py
 python -B -m unittest discover -s plugins/mechanical-tools/skills/solidworks-design/scripts
+uv run --with numpy --with manifold3d --with ngsolve python -B -m unittest discover -s plugins/mechanical-tools/skills/solidworks-design/scripts -p "test_s[tw]*.py"
 python -B -m unittest discover -s plugins/mechanical-tools/skills/orca-print-prep/scripts
 python -B -m unittest discover -s plugins/mechanical-tools/skills/solidworks-to-orca/scripts
 python -B .cursor/skills/verify-lecpdf/check.py

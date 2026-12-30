@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mechanical-tools",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Design and verify SolidWorks parts, search the built-in atlas, review OrcaSlicer previews, and publish finished models.",
   "author": {
     "name": "TheBigoranger"
