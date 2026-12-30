@@ -164,12 +164,16 @@ class Sweep:
 
     def check(self, poses):
         near = []
+        a, p = poses[0]
+        g = self.gap(p, 1e-6)
+        if g < -self.tol:
+            return dict(result='clash', between=[a, a], first=0., depth=round(-g, 4))
         for (a, p), (b, q) in zip(poses, poses[1:]):
-            for name, x in ((a, p), (b, q)):
-                g = self.gap(x, 1e-6)
-                if g < -self.tol:
-                    return dict(result='clash', between=[name, name], first=0., depth=round(-g, 4))
             result, u, depth = self.stretch(p, q)
+            if result != 'clash':
+                g = self.gap(q, 1e-6)
+                if g < -self.tol:                             # only within the last tol / 2 of the way
+                    result, u, depth = 'clash', 1., -g
             if result == 'clash':
                 return dict(result=result, between=[a, b], first=round(u, 5), depth=round(depth, 4))
             if result == 'contact':
