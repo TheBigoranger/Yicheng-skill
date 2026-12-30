@@ -59,7 +59,7 @@ uv run --with numpy --with manifold3d --with cadquery-ocp-novtk python (Join-Pat
 uv run --with ngsolve python (Join-Path $SkillDir 'scripts/stress.py') case.json
 ```
 
-输入格式见两个脚本开头。退出码 0 或 1 是检查结论。2 是输入错误，改输入重跑，不换方法。3 是工具不可用，按输出的 `fallback` 换方法。
+输入格式见两个脚本开头。退出码 0 或 1 是检查结论。2 是输入错误，改输入重跑，不换方法。3 是工具不可用，按输出的 `fallback` 换方法。输出里没有 JSON，说明 uv 装库失败，脚本没有运行，不论退出码都按 3 处理，备用方法见脚本开头的 `FALLBACK`。
 
 - 干涉先用 `sweep.py`，每次查一对刚性件。两件都动时用相对位姿。`contact` 不等于无干涉。卡扣靠变形通过的一段按[捏合卡扣](#捏合卡扣)核，不用它判定。
 - 不得均匀加密姿态试错。只有一端干涉、另一端不干涉时才能二分求边界，两端都不干涉不能证明中间安全。

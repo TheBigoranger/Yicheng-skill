@@ -58,7 +58,9 @@ For **Cursor**, the [marketplace manifest](.cursor-plugin/marketplace.json) defi
 - **Price comparison** needs live product sources. The region and postcode come from what the current user provides. Testing coupons depends on what the retailer channel permits and on having an isolated cart that can be restored.
 - **Model publishing** needs Windows, SolidWorks, uv, Node.js, Git, SSH, the `humanizer` skill, and Claude in Chrome signed in to Printables. The website repository, Raspberry Pi host and private terms are set in `~/.config/publish-3d-model/config.json`. Copy the skill's `config.example.json` there and fill it in. The skill is written for the repository owner's website.
 
-### Mechanical Tools 2.5.0
+### Mechanical Tools 2.5.1
+
+Version 2.5.1 fixes three faults found when 2.5.0 was run on Windows. `sweep.py` now finds the boundary when a key pose itself clashes. `stress.py` treats an unreadable STEP file as wrong input, code 2. The rules now say that a run without JSON output means uv could not install the libraries, so use the fallback.
 
 Version 2.5.0 makes `solidworks-design` use the two scripts from 2.3.0. Interference starts with `sweep.py`. Stress starts with a hand calculation, then `stress.py`. When a library is missing or the solver fails, the script exits with code 3 and names the fallback, which starts with SolidWorks. Code 2 means wrong input. `sweep.py` now needs `--control`, a pose that must clash. `check.py status` lists which receipts are still valid after a change.
 

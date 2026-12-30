@@ -57,7 +57,10 @@ def run(c):
         f = os.path.join(t, 'part.step')
         with open(c['step'], 'rb') as a, open(f, 'wb') as b:
             b.write(a.read())
-        shape = OCCGeometry(f).shape
+        try:
+            shape = OCCGeometry(f).shape
+        except Exception as e:                                # Netgen's own type
+            fail(f'{c["step"]}: cannot read: {e}')
     if len(shape.solids) != 1:
         fail(f'expected one solid, found {len(shape.solids)}')
     for f in shape.faces:

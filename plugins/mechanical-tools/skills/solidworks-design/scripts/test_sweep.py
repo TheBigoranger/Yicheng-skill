@@ -39,6 +39,11 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(r['result'], 'clash')
         self.assertAlmostEqual(r['first']*40, 6.3, delta=.15)
 
+    def test_boundary_before_a_key_pose_that_clashes(self):
+        r = self.run_path(box((1, 1, 1)), box((1, 1, 1)), (np.eye(3), (-9, 0, 0)), (np.eye(3), (-5, 0, 0)), (np.eye(3), (0, 0, 0)), (np.eye(3), (5, 0, 0)))
+        self.assertEqual((r['result'], r['between']), ('clash', ['1', '2']))
+        self.assertAlmostEqual(-5+5*r['first'], -.95, delta=.1)
+
     def test_clear_needs_few_queries(self):
         s = sweep.Sweep(box((10, 1, 10), (0, 6, 0)), box((1, 1, 1)))
         r = s.check([(n, s.pose(np.eye(3), np.array(t, float))) for n, t in (('a', (-20, 0, 0)), ('b', (20, 0, 0)))])

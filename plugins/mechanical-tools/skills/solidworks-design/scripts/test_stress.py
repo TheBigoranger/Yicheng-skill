@@ -62,11 +62,11 @@ class StressTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             Box(Pnt(0, 0, 0), Pnt(100, 10, 6)).WriteStep(os.path.join(d, 'bar.step'))
             case = dict(step='bar.step', E=3500, nu=.36, fixed=[[0, 5, 3]], loads=[dict(at=[[100, 5, 3]], force=[600, 0, 0], area=60)], size=[6, 4], points=[[50, 5, 3]], limit=11)
-            for change, want in (({}, (0, 'pass')), (dict(limit=9), (1, 'over')), (dict(size=[6]), (2, 'error')), (dict(step='none.step'), (2, 'error'))):
+            for change, want in (({}, (0, 'pass')), (dict(limit=9), (1, 'over')), (dict(size=[6]), (2, 'error')), (dict(step='none.step'), (2, 'error')), (dict(step='case.json'), (2, 'error'))):
                 with open(os.path.join(d, 'case.json'), 'w') as f:
                     json.dump({**case, **change}, f)
                 r = subprocess.run([sys.executable, '-B', stress.__file__, 'case.json'], cwd=d, capture_output=True, text=True)
-                self.assertEqual((r.returncode, json.loads(r.stdout)['result']), want, r.stdout+r.stderr)
+                self.assertEqual((r.returncode, json.loads(r.stdout.splitlines()[-1])['result']), want, r.stdout+r.stderr)
 
 
 if __name__ == '__main__':
