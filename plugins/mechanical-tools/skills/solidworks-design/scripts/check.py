@@ -13,7 +13,7 @@ import sys
 import approval
 import play
 import service
-from loads import clip, need, match_targets, document, digest
+from loads import clip, need, match_targets, document, digest, scalar
 
 
 def relative_pixels(raw, points):
@@ -205,8 +205,84 @@ def functional_inputs(data, plan, replay=False):
     return spec,source
 
 
+def reading(path,key,**known):
+    """The numbers at a dotted key of a JSON result, such as min or runs.-1.mises_at_points, and the place they were read from."""
+    value=document(path.read_bytes())
+    need(value.get('result') in (None,'pass','ok','clear','contact'),f"{path.name} says {value.get('result')}")
+    place=[digest(path)]
+    for step in [None,*key.split('.')]:
+        if step is not None:
+            if isinstance(value,list):
+                step=range(len(value))[int(step)]      # -1 and the last index are the same place
+            place.append(step)
+            value=value[step]
+        for k,v in known.items() if isinstance(value,dict) else ():
+            need(value.get(k,v)==v,f'{path.name} was measured for another {k}: {value.get(k)}')
+    return [scalar(v) for v in (value if isinstance(value,list) else [value])],tuple(place)
+
+
+def trial(planfile,revision,signed,seen,files,issue=False):
+    """A test piece that copies the interfaces of a signed revision. Its limits are read from that revision."""
+    plan=specification(planfile)
+    need(set(plan)=={'parent','cad','stl','material','scope','results','na','reply'},'check trial.json fields')
+    scopefile=(planfile.parent/plan['scope']).resolve(strict=True)
+    need(digest(scopefile)==seen,'the user confirmed another scope file')
+    scope=document(scopefile.read_bytes())
+    need(set(scope)=={'revision','parent_sha256','same','different'} and scope['different'],'scope file needs revision, parent_sha256, same and different')
+    need(scope['revision']==revision and scope['parent_sha256']==signed,'the user confirmed another test piece or parent')
+    parent=(planfile.parent/plan['parent']).resolve(strict=True)
+    terms=approval.approved(parent)
+    need(digest(parent/'approval.json')==signed,'not the parent approval kept by the host')
+    need(revision.strip() and revision==revision.strip() and revision!=terms['revision'],'give the test piece its own revision: the finished part takes the full process')
+    need(plan['material']==document((parent/'proposal.json').read_bytes())['material'],'other material than the parent: use the full process')
+    need(isinstance(plan['reply'],str) and plan['reply'].strip(),'need the verbatim user confirmation of the test piece')
+    need(scope['same'] and len({row[0] for row in scope['same']})==len(scope['same']),'list the copied interface dimensions, each once')
+    need(all(isinstance(s,str) and s.strip() for s in scope['different']),'say what differs')
+    for name,old,new,source in scope['same']:
+        need(all(isinstance(s,str) and s.strip() for s in (name,source)),f'{name}: name each size and say where the parent gives it')
+        need(scalar(old)==scalar(new),f'{name} differs from the parent: use the full process')
+    rules={q['id']:q for q in terms['rules']}
+    due={*rules,*(['no clip'] if terms['clip_targets'] else []),*(['no motion'] if terms['mode']!='part' else [])}      # with a space: never the id of a rule
+    results,na=plan['results'],plan['na']
+    need(set(results)<=rules.keys() and not set(results)&set(na) and set(results)|set(na)==due,
+         'give a result or a reason in na for each of: '+', '.join(sorted(due)))
+    need(results and all(isinstance(v,str) and v.strip() for v in na.values()),'need results, and a reason for each na')
+    cad=(planfile.parent/plan['cad']).resolve(strict=True)
+    need(cad.suffix.lower()=='.sldprt','use the native part, not an export')
+    stl=(planfile.parent/plan['stl']).resolve(strict=True)
+    need(stl.suffix.lower()=='.stl','give the exported STL')
+    margins={}
+    for key,given in results.items():
+        q=rules[key]
+        need(q['kind']!='resultant',f'{key}: a combined load needs the full process')
+        if len(terms['cases'])==1 and isinstance(given,list):
+            given={terms['cases'][0]:given}
+        need(isinstance(given,dict) and set(given)==set(terms['cases']),f"{key}: give a reading for each load case, as "+json.dumps({c:['result.json','key'] for c in terms['cases']},ensure_ascii=False))
+        lower=q['kind'] in ('gap','hold','return','min')
+        limit=scalar(q['limit'])
+        found,places=[],set()
+        for case,(source,field) in given.items():
+            path=(planfile.parent/source).resolve(strict=True)
+            need(path not in (planfile,scopefile),f'{key}: give a measurement, not the plan')
+            need(not issue or path.stat().st_mtime>=cad.stat().st_mtime,f'{path.name} is older than {cad.name}: measure again')
+            some,place=reading(path,field,revision=revision,cad_sha256=digest(cad),configuration=terms['configuration'],case=case)
+            need(some,f'{key}: no reading at {field}')
+            need(place not in places or (q['kind']=='min' and q.get('unit')=='mm'),f'{key}: the same reading is given for two load cases')      # a wall is the same in all
+            places.add(place)
+            found+=some
+            files[str(path)]=digest(path)
+        need(q['kind'] not in ('min','max') or q.get('unit') not in service.LOAD_UNITS or min(found)>=0,f'{key}: a load is given as a magnitude')
+        actual=min(found) if lower else max(found)
+        margins[key]=(actual-limit)*(1 if lower else -1)
+        strict=q.get('strict') or (limit==0 and q['kind'] in ('gap','return'))
+        need(margins[key]>0 or (margins[key]==0 and not strict),f'{key}: {actual} fails the limit {limit}')
+    for path in (planfile,scopefile,cad,stl,*(parent/f for f in approval.files(parent))):
+        files[str(path)]=digest(path)
+    return dict(plan=str(planfile),spec=str(parent/'criteria.json'),cad=str(cad),stl=str(stl),signed=signed,seen=seen,margins={k:str(v) for k,v in margins.items()})
+
+
 def verify(receipt, revision, action, plate=None):
-    need(action in ('clip','part','motion'), 'expected design evidence')
+    need(action in ('clip','part','motion','trial'), 'expected design evidence')
     data = document(receipt.read_bytes(),exact=False)
     need(receipt.name == 'evidence.json' and data['action'] == action, 'wrong evidence type')
     need(data.get('format')==3, 'old receipt, rerun checks with raw evidence')
@@ -221,6 +297,11 @@ def verify(receipt, revision, action, plate=None):
     need(data['files'], 'empty evidence')
     for name, sha in data['files'].items():
         need(digest(name)==sha, f'changed file: {name}')
+    if action=='trial':
+        traced={}
+        result=trial(Path(data['plan']),revision,data['signed'],data['seen'],traced)
+        need(all(data.get(k)==v for k,v in result.items()) and data['files']==traced,'test piece evidence changed')
+        return data
     plan=raw=None
     if action=='motion':
         need(all(data.get(key) in data['files'] for key in ('trial','plan','assembly','video','marks','study_snapshot')) and
@@ -298,7 +379,9 @@ def run(a):
     if a.action in ('part','motion'):
         need(getattr(a,'spec',None),'supply --spec from the selected design independently of the motion plan')
         data['spec']=str(a.spec.resolve())
-    if a.action=='part':
+    if a.action=='trial':
+        data.update(trial(inputs[0],a.revision,a.signed,a.seen,files,issue=True))
+    elif a.action=='part':
         data['cad']=str(a.cad.resolve())
         spec,source=functional_inputs(data,None)
         data['function']=service.evaluate(spec,source)
@@ -347,18 +430,21 @@ def main():
     p=actions.add_parser('status',help='after a change, list which receipts to keep and which checks to rerun')
     p.add_argument('revision')
     p.add_argument('folder',type=Path)
-    for name, fields in dict(part='cad',clip='cad table',
+    for name, fields in dict(part='cad',trial='plan',clip='cad table',
                              frames='assembly video start contact end', motion='assembly study video start contact end', verify='receipt').items():
         p = actions.add_parser(name)
         p.add_argument('revision')
         for field in fields.split():
             p.add_argument(field, type={'study':str,'start':float,'contact':float,'end':float}.get(field,Path))
         if name == 'verify':
-            p.add_argument('kind',choices=['clip','motion','part'],help='motion checks study.json and replays the MP4 via ffprobe and ffmpeg without launching SolidWorks')
+            p.add_argument('kind',choices=['clip','motion','part','trial'],help='motion checks study.json and replays the MP4 via ffprobe and ffmpeg without launching SolidWorks')
         else:
             p.add_argument('out',type=Path,help='new evidence directory')
         if name in ('motion','part'):
             p.add_argument('--spec',type=Path,required=True,help='CAD mapping beside approved criteria.json. For parts, match configuration in criteria, mapping and each sample. For joint loads, bind lock.components reverse and side to the two resultant channel IDs. For a single linear spring holding face set preload_mm and supply x_rate_N_per_mm, x_mu1, x_fit_mm, x_flex_mm instead of normal force. For gap, included=["fit","flex"] identifies losses already measured in poses; these CSV losses must be zero.')
+        if name == 'trial':
+            p.add_argument('--signed',required=True,help='approval_sha256 of the parent revision, as kept by the host')
+            p.add_argument('--seen',required=True,help='SHA-256 of the scope file the user confirmed, as kept by the host')
         if name == 'motion':
             p.add_argument('--plan',type=Path,required=True,help='predeclared working assembly trial JSON')
             p.add_argument('--marks',type=Path,required=True,help='completed observations from frames')

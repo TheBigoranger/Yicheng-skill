@@ -54,11 +54,13 @@ For **Cursor**, the [marketplace manifest](.cursor-plugin/marketplace.json) defi
 ## Requirements
 
 - **Lectures** need Python 3.10+, PyMuPDF and a LuaLaTeX that supports tagging, LuaMML, unicode-math and TikZ. Someone still has to check the reading order and semantics by hand. `.cursor/skills/verify-lecpdf` is for maintainers' regression tests and is not installed with the plugin.
-- **Mechanical** search, mesh and toolpath checks use the Python standard library. The design and print workflows need a host that can start separate tasks that don't inherit the conversation. Native modelling, motion and simulation need Windows with the matching SolidWorks, Interop, PowerShell and required modules. Animation checks also use FFmpeg and FFprobe. The path interference and stress scripts need uv, which downloads their libraries on first use. Set up the OrcaSlicer MCP and its official skill separately. The offline `--ad5m` build works only with matching Adventurer 5M presets, and `ORCASLICER_EXE` can give the absolute path to the program. The preview workflow never sends a print job.
+- **Mechanical** search, mesh and toolpath checks use the Python standard library. The design and print workflows need a host that can start separate tasks that don't inherit the conversation. Native modelling, motion and simulation need Windows with the matching SolidWorks, Interop, PowerShell and required modules. Animation checks also use FFmpeg and FFprobe. The path interference, stress and wall thickness scripts need uv, which downloads their libraries on first use. Set up the OrcaSlicer MCP and its official skill separately. The offline `--ad5m` build works only with matching Adventurer 5M presets, and `ORCASLICER_EXE` can give the absolute path to the program. The preview workflow never sends a print job.
 - **Price comparison** needs live product sources. The region and postcode come from what the current user provides. Testing coupons depends on what the retailer channel permits and on having an isolated cart that can be restored.
 - **Model publishing** needs Windows, SolidWorks, uv, Node.js, Git, SSH, the `humanizer` skill, and Claude in Chrome signed in to Printables. The website repository, Raspberry Pi host and private terms are set in `~/.config/publish-3d-model/config.json`. Copy the skill's `config.example.json` there and fill it in. The skill is written for the repository owner's website.
 
-### Mechanical Tools 2.5.1
+### Mechanical Tools 2.6.0
+
+Version 2.6.0 shortens the design workflow. The main session asks for the available space, material, nozzle, build plate and source of the mating sizes in one message. A test piece that copies the interfaces of a signed revision needs one confirmation and a `check.py trial` receipt. Finished parts keep the full process. `wall.py` finds the thinnest walls of a whole part in seconds. `stress.py` also reports the largest principal stress and the tension across printed layers. Simulation with contact gets no second mesh when the first result is far from every limit. `Sw.cs` and `sw.ps1` hold the C# modelling code that used to be rewritten for each part.
 
 Version 2.5.1 fixes three faults found when 2.5.0 was run on Windows. `sweep.py` now finds the boundary when a key pose itself clashes. `stress.py` treats an unreadable STEP file as wrong input, code 2. The rules now say that a run without JSON output means uv could not install the libraries, so use the fallback.
 
@@ -106,7 +108,7 @@ The atlas contains third-party previews under their own licences, and some allow
 ```sh
 python -B check.py
 python -B -m unittest discover -s plugins/mechanical-tools/skills/solidworks-design/scripts
-uv run --with numpy --with manifold3d --with ngsolve python -B -m unittest discover -s plugins/mechanical-tools/skills/solidworks-design/scripts -p "test_s[tw]*.py"
+uv run --with numpy --with manifold3d --with ngsolve python -B -m unittest discover -s plugins/mechanical-tools/skills/solidworks-design/scripts -p "test_[sw][twa]*.py"
 python -B -m unittest discover -s plugins/mechanical-tools/skills/orca-print-prep/scripts
 python -B -m unittest discover -s plugins/mechanical-tools/skills/solidworks-to-orca/scripts
 python -B .cursor/skills/verify-lecpdf/check.py

@@ -18,6 +18,7 @@
 !/plugins/*/skills/*/references/*.md
 !/plugins/*/skills/*/scripts/*.py
 !/plugins/*/skills/*/scripts/*.ps1
+!/plugins/mechanical-tools/skills/solidworks-design/scripts/*.cs
 !/plugins/lecture-tools/skills/lecpdf-to-ada-tex/assets/lecture.tex
 !/plugins/mechanical-tools/skills/publish-3d-model/config.example.json
 !/plugins/mechanical-tools/skills/publish-3d-model/scripts/*.mjs

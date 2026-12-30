@@ -50,7 +50,13 @@ python -B -X utf8 $a . --seen $seen --approve-option $option --reply $reply
 先核主拉应力跨层的强度依据、支撑可拆性、困料及构建空间。再比较贴床、重心、悬垂、桥跨、表面和高度，记录方向理由及装配到打印坐标的变换。
 标出最薄壁、扣根、孔边、槽隙及拟用线宽、层高、成形偏差的依据。将待查连续墙线、间隙和支撑接触的位置交给打印执行者。实测留机器、材料、方向、工艺、预期、实值与失效位置。
 
-SolidWorks MCP 的 `check_design_rules` 没有 3D 打印规则集。打印件用 `rule_set: "machined"`，在 `limits` 填本件的 `min_wall_mm` 和 `hole_edge_mm`，只读 `rules` 中这两项，忽略总 `passed`、内圆角和拔模。它在每个平面只量一点，不能证明全件壁厚，扣根、曲面和渐薄处另用 `list_ray_hits` 量。只查新建或改动的零件。整盒等面数多的大件默认不跑，只用 `list_ray_hits` 量改动处和已标出的薄弱处。
+最薄处用 `wall.py` 找，全件一次测完。`thin` 逐处与设计意图对照。窄槽和小特征处用更小的 `--spacing` 再跑一次。
+
+```powershell
+uv run --with numpy --with manifold3d --with cadquery-ocp-novtk python (Join-Path $SkillDir 'scripts/wall.py') part.step 1.2
+```
+
+判据另有孔边距时，用 `check_design_rules`，`rule_set: "machined"`，`limits` 只填 `hole_edge_mm`，只读这一项。
 
 ## 干涉与应力
 
@@ -59,13 +65,21 @@ uv run --with numpy --with manifold3d --with cadquery-ocp-novtk python (Join-Pat
 uv run --with ngsolve python (Join-Path $SkillDir 'scripts/stress.py') case.json
 ```
 
-输入格式见两个脚本开头。退出码 0 或 1 是检查结论。2 是输入错误，改输入重跑，不换方法。3 是工具不可用，按输出的 `fallback` 换方法。输出里没有 JSON，说明 uv 装库失败，脚本没有运行，不论退出码都按 3 处理，备用方法见脚本开头的 `FALLBACK`。
+输入格式见各脚本开头。退出码 0 或 1 是检查结论。2 是输入错误，改输入重跑，不换方法。3 是工具不可用，按输出的 `fallback` 换方法。输出里没有 JSON 而错误信息来自 uv，说明装库失败，脚本没有运行，不论退出码都按 3 处理，备用方法见脚本开头的 `FALLBACK`。
 
 - 干涉先用 `sweep.py`，每次查一对刚性件。两件都动时用相对位姿。`contact` 不等于无干涉。卡扣靠变形通过的一段按[捏合卡扣](#捏合卡扣)核，不用它判定。
 - 不得均匀加密姿态试错。只有一端干涉、另一端不干涉时才能二分求边界，两端都不干涉不能证明中间安全。
 - 定稿时在 SolidWorks 复核 `near` 各段、最紧的工作端点和各装入端点。
-- `stress.py` 只算线弹性单件。层间强度和屈曲另核。`mises_peak` 超限而选点未超时，查 `peak_at`。它在尖锐内角才可不计，否则在该处加点重算。
-- 含接触的应力直接用 SolidWorks Simulation，核反力平衡、受力面积和两档网格的差异。它不可用时停下，报告未核。
+- 载荷工况中没有接触的单件，应力用 `stress.py`。上一版用 Simulation 算过、项目里已有 `Fea.exe` 时也一样。要与上一版比较，就用 `stress.py` 把上一版的 STEP 重算一遍。
+- 打印件给 `layer` 和 `layer_limit`。没有跨层许用值时两项都不给，报告写“跨层拉应力未核”。屈曲另核。`peaks_over` 不为空时按脚本开头处理。
+- 含接触的应力直接用 SolidWorks Simulation，核反力平衡和受力面积。只读最大值和选定点，不导出全场结果。它不可用时停下，报告未核。
+- Simulation 第一档网格要求最薄壁厚方向至少两个二阶单元。算完按下表决定是否加密，尖锐内角处看选定点：
+
+| 第一档结果（反力平衡） | 下一步 |
+|---|---|
+| 上限类都低于限值的 70%，下限类都高于限值的 140% | 不加密。自己启动的更细一档仍在算就停掉。报告写“单档网格，未核网格差异” |
+| 未超限，但有一项不满足上一行 | 只对最不利工况加密一档，核两档差异 |
+| 超限 | 先改几何，不加密 |
 
 ## 捏合卡扣
 
@@ -182,6 +196,36 @@ python -B -X utf8 $c verify R2 motion/evidence.json motion
 看 frames.png，在 marks.json 填 base、moving 的 Name2 与三处 native_s。points 每帧以 480×270 左上为零，依次标基准件三个不共线棱角与活动件同一实体点，核对原生与视频。用正交固定近景，遮挡、微动、视差或首尾重合就换机位分段。
 
 motion 前重开已保存总装，激活批准配置。保留 study.json、trial.json、视频、标记、截图及原表。
+
+## 试件核验
+
+`scope.json` 在用户确认前写好，`same` 每行为名称、父版值、试件值、父版出处：
+
+```json
+{"revision": "R4-T1", "parent_sha256": "<父版 approval_sha256>", "same": [["格口净宽", 13.0, 13.0, "front.svg"], ["格深", 40.0, 40.0, "section.svg"]], "different": ["只保留两格", "新外壁厚 1.6"]}
+```
+
+`trial.json` 在建模和检查后写。`results` 以父版 `rules` 的 id 为键，值为 JSON 结果文件和其中的字段。下例的父版只有一个工况，多个工况时每个工况各写一项。人工测量的结果也先写成 JSON。
+
+```json
+{
+  "parent": "../R4",
+  "cad": "T1.SLDPRT",
+  "stl": "T1.stl",
+  "material": "PETG",
+  "scope": "scope.json",
+  "results": {"wall": ["wall.json", "min"], "stress": ["stress.json", "runs.-1.mises_at_points"]},
+  "na": {"size": "试件比父版短"},
+  "reply": "可以，先打试件"
+}
+```
+
+```powershell
+python -B -X utf8 $c trial R4-T1 trial.json trial_check --signed $approval_sha256 --seen $scope_sha256
+python -B -X utf8 $c verify R4-T1 trial_check/evidence.json trial
+```
+
+脚本拒绝时按提示补数据、修几何或改走完整流程，不改父版判据。
 
 ## 新归档
 

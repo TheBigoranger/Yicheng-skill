@@ -11,6 +11,6 @@ description: Tune FDM print parameters and verify meshes, OrcaSlicer projects an
 2. **独立审查者**按[独立语义复核](references/semantic.md)先读原话，再查[参数格式](references/print.md#打印参数)及候选参数，逐项核对来源、修订、范围、盘号、对象份数、设备、耗材、工艺和否定限制，只写 `semantic.json`，不得改方案或执行。
 3. 主会话核实审查通过后另派新的**独立执行者**。先按[复核交接](references/semantic.md)运行 `--handoff`，再跑 `check.py print-plan FOLDER`，再按[打印准备流程](references/print.md)及[网格与切片核验](references/evidence.md)执行。任何输入或参数变化均重走独立复核。各角色不再委派。
 
-不改原生 CAD。自制或改版件须有现行设计复核、验证回执与验收。旧回执缺证时退回设计，仍可只读核查已有文件。待验设计不得当作外来件，验收前禁止打印导出、预切片或进入 Orca。**不上传、不排队、不打印。**
+不改原生 CAD。自制或改版件须有现行设计复核、验证回执与验收。`solidworks-design` 试件流程的试件改凭 `trial` 回执和用户对试件的确认原话。旧回执缺证时退回设计，仍可只读核查已有文件。待验设计不得当作外来件，成品验收前禁止打印导出、预切片或进入 Orca。**不上传、不排队、不打印。**
 
 遇到决策点即返回主会话，附推荐在前的一个问题。交回阶段状态、修订、对象及盘号、参数变更与理由、证据和产物绝对路径、警告与未核项。需要改设计时交回具体失效、实值、限制及证据，停止切片。只读检查仅报告所查范围。
