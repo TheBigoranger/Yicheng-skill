@@ -50,6 +50,8 @@ python -B -X utf8 $a . --seen $seen --approve-option $option --reply $reply
 先核主拉应力跨层的强度依据、支撑可拆性、困料及构建空间。再比较贴床、重心、悬垂、桥跨、表面和高度，记录方向理由及装配到打印坐标的变换。
 标出最薄壁、扣根、孔边、槽隙及拟用线宽、层高、成形偏差的依据。将待查连续墙线、间隙和支撑接触的位置交给打印执行者。实测留机器、材料、方向、工艺、预期、实值与失效位置。
 
+SolidWorks MCP 的 `check_design_rules` 没有 3D 打印规则集。打印件用 `rule_set: "machined"`，在 `limits` 填本件的 `min_wall_mm` 和 `hole_edge_mm`，只读 `rules` 中这两项，忽略总 `passed`、内圆角和拔模。它在每个平面只量一点，不能证明全件壁厚，扣根、曲面和渐薄处另用 `list_ray_hits` 量。只查新建或改动的零件。整盒等面数多的大件默认不跑，只用 `list_ray_hits` 量改动处和已标出的薄弱处。
+
 ## 捏合卡扣
 
 卡扣按实例和适用工况列限值。单件示例 `"clip_targets":{"part":{"tight":{"stress":30,"deflection":0.4,"travel":2,"pinch":18,"engagement":0.2,"pullout":30}}}`。排除依据示例 `"na":{"clip":{"part":{"loose":"该工况已拆下"}}}`。
