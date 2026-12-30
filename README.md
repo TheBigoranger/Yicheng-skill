@@ -54,15 +54,17 @@ For **Cursor**, the [marketplace manifest](.cursor-plugin/marketplace.json) defi
 ## Requirements
 
 - **Lectures** need Python 3.10+, PyMuPDF and a LuaLaTeX that supports tagging, LuaMML, unicode-math and TikZ. Someone still has to check the reading order and semantics by hand. `.cursor/skills/verify-lecpdf` is for maintainers' regression tests and is not installed with the plugin.
-- **Mechanical** search, mesh and toolpath checks use the Python standard library. The design and print workflows need a host that can start separate tasks that don't inherit the conversation. Native modelling, motion and simulation need Windows with the matching SolidWorks, Interop, PowerShell and required modules. Animation checks also use FFmpeg and FFprobe. Set up the OrcaSlicer MCP and its official skill separately. The offline `--ad5m` build works only with matching Adventurer 5M presets, and `ORCASLICER_EXE` can give the absolute path to the program. The preview workflow never sends a print job.
+- **Mechanical** search, mesh and toolpath checks use the Python standard library. The design and print workflows need a host that can start separate tasks that don't inherit the conversation. Native modelling, motion and simulation need Windows with the matching SolidWorks, Interop, PowerShell and required modules. Animation checks also use FFmpeg and FFprobe. The path interference and stress scripts need uv, which downloads their libraries on first use. Set up the OrcaSlicer MCP and its official skill separately. The offline `--ad5m` build works only with matching Adventurer 5M presets, and `ORCASLICER_EXE` can give the absolute path to the program. The preview workflow never sends a print job.
 - **Price comparison** needs live product sources. The region and postcode come from what the current user provides. Testing coupons depends on what the retailer channel permits and on having an isolated cart that can be restored.
 - **Model publishing** needs Windows, SolidWorks, uv, Node.js, Git, SSH, the `humanizer` skill, and Claude in Chrome signed in to Printables. The website repository, Raspberry Pi host and private terms are set in `~/.config/publish-3d-model/config.json`. Copy the skill's `config.example.json` there and fill it in. The skill is written for the repository owner's website.
 
-### Mechanical Tools 2.4.0
+### Mechanical Tools 2.5.0
+
+Version 2.5.0 makes `solidworks-design` use the two scripts from 2.3.0. Interference starts with `sweep.py`. Stress starts with a hand calculation, then `stress.py`. When a library is missing or the solver fails, the script exits with code 3 and names the fallback, which starts with SolidWorks. Code 2 means wrong input. `sweep.py` now needs `--control`, a pose that must clash. `check.py status` lists which receipts are still valid after a change.
 
 Version 2.4.0 moves the personal settings of `publish-3d-model` out of the repository. Before you upgrade, copy your `config.json` to `~/.config/publish-3d-model/`.
 
-Version 2.3.0 adds two scripts to `solidworks-design`. `sweep.py` checks a whole insertion path for interference from STEP files. `stress.py` runs a linear stress analysis of one part with NGSolve. The skill's rules do not call them yet. Both run through uv and need no SolidWorks, and exit with code 2 and a reason when a library or an input is missing.
+Version 2.3.0 adds two scripts to `solidworks-design`. `sweep.py` checks a whole insertion path for interference from STEP files. `stress.py` runs a linear stress analysis of one part with NGSolve. Both run through uv and need no SolidWorks.
 
 Version 2.2.0 makes `solidworks-design` run cheap checks such as wall thickness before interference and simulation. After a change, it repeats only the checks that change affects.
 

@@ -248,8 +248,11 @@ class Review(Scenario):
         drawing.write_text('<svg/>')
         self.assertNotEqual(invoke(*verify).returncode,0)
         drawing.write_bytes(original)
+        self.assertEqual(list(json.loads(invoke(check.__file__,'status','R2','.').stdout).values()),['keep'])
+        self.assertIn('wrong revision',invoke(check.__file__,'status','R3','.').stdout)
         samples.write_text(samples.read_text().replace(',6\n',',9\n'))
         self.assertIn('changed file',invoke(*verify).stderr)
+        self.assertIn('rerun: changed file',invoke(check.__file__,'status','R2','.').stdout)
 
 
 class Assembly(Scenario):

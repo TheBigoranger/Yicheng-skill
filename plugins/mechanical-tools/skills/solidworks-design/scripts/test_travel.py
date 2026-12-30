@@ -386,6 +386,16 @@ class Travel(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'travel limit'):
                 checked(s,p,index_totals={'Slide':[4,tol]},travel_limits=limits)
 
+    def test_only_the_ground_may_be_fixed(self):
+        s,p,raw=trial([15,30,15,0])
+        raw.update(configuration='Work',files=s['instances'],status=dict(Lever=2,Base=3),fixed=['Base'])
+        for i,sample in enumerate(raw['samples']):
+            command=play.prepare(p,'A')[i][0]
+            sample.update(ok=True,command=command)
+        play.assess(p,raw,'A')
+        with self.assertRaisesRegex(ValueError,'Fix'):
+            play.assess(p,raw|dict(fixed=['Base','Lever']),'A')
+
     def test_final_home_excludes_forbidden_home_in_last_probe(self):
         s,p,r=trial([15,30,15,0]*2,indexed=True)
         with self.assertRaisesRegex(ValueError,'conflicting'):

@@ -1,9 +1,9 @@
 """Continuous interference check of one rigid part moving past a fixed one.
-uv run --with numpy --with manifold3d --with cadquery-ocp-novtk python sweep.py FIXED.step MOVING.step PATH.csv [--tol 0.05] [--facet 0.02]
-PATH.csv: one key pose per row, name,r00..r22,tx,ty,tz as SolidWorks gives them (row vectors, p' = p R + t), mm. Between two rows the part turns about a fixed axis while its middle moves on a line. Include one pose that must clash in a separate file, to prove that the coordinates are right.
+uv run --with numpy --with manifold3d --with cadquery-ocp-novtk python sweep.py FIXED.step MOVING.step PATH.csv --control CLASH.csv [--tol 0.05] [--facet 0.02]
+PATH.csv: one key pose per row, name,r00..r22,tx,ty,tz as SolidWorks gives them (row vectors, p' = p R + t), mm. Between two rows the part turns about a fixed axis while its middle moves on a line. CLASH.csv: the same columns, one or more poses that must each clash. It proves that the coordinates are right.
 STEP is meshed here, within facet for both parts together. STL also works, without cadquery-ocp-novtk: binary, saved with "Do not translate STL output data to positive space" on, and --facet must then state how far both meshes lie from the CAD surfaces. SolidWorks "Fine" was 0.047 mm off on a 100 mm long shallow curve.
 Each stretch is tested in its middle. If the gap there is larger than the way any point of the part has to either end, the whole stretch is clear. Otherwise it is halved.
-Prints one JSON line and exits 0 for clear or contact, 1 for clash, 2 for a file or input error.
+Prints one JSON line and exits 0 for clear or contact, 1 for clash, 2 for a file or input error, 3 with a "fallback" when a library is missing.
  clear: no contact anywhere on the path, within facet.
  contact: closer than the method can tell apart somewhere, but no sampled overlap deeper than tol. Between samples a point moves at most tol / 2.
  clash: overlap deeper than tol, as mean thickness. A pointed overlap goes about three times deeper. "first" is the boundary found by bisection, 0 to 1 between the two poses. Check it once in SolidWorks."""
@@ -14,16 +14,27 @@ import math
 import sys
 
 
+FALLBACK = ('SolidWorks: IBody2.Copy both bodies, ApplyTransform on the moving copy, Operations2(15901, ...), add up the volumes. Bisect between a clear and a clashing pose. '
+            'If that fails: interference detection on the assembly, without ForceRebuild3. Both test single poses only, so say in the report that the motion between them is unchecked.')
+
+
 def fail(text):
+    """Wrong input: correct it and run again."""
     print(json.dumps(dict(result='error', reason=text), ensure_ascii=False))
     raise SystemExit(2)
+
+
+def unavailable(text):
+    """This tool cannot do it here: use the fallback."""
+    print(json.dumps(dict(result='unavailable', reason=text, fallback=FALLBACK), ensure_ascii=False))
+    raise SystemExit(3)
 
 
 try:
     import numpy as np
     from manifold3d import Manifold, Mesh
 except ImportError as e:
-    fail(f'numpy and manifold3d are needed: {e}')
+    unavailable(f'numpy and manifold3d are needed: {e}')
 
 
 def load(path, deviation=.005):
@@ -50,7 +61,7 @@ def load_step(path, deviation):
         from OCP.TopLoc import TopLoc_Location
         from OCP.TopoDS import TopoDS
     except ImportError as e:
-        fail(f'cadquery-ocp-novtk is not available, use STL: {e}')
+        unavailable(f'cadquery-ocp-novtk is needed for STEP, or use STL: {e}')
     to_face = getattr(TopoDS, 'Face_s', None) or TopoDS.Face     # renamed between OCP versions
     reader = STEPControl_Reader()
     if reader.ReadFile(path) != IFSelect_RetDone or not reader.TransferRoots():
@@ -166,7 +177,7 @@ class Sweep:
         return dict(result='contact' if near else 'clear', near=near)
 
 
-def read(path):
+def read(path, least=2):
     rows = []
     with open(path, encoding='utf-8-sig', newline='') as f:
         for n, r in enumerate(csv.reader(f), 1):
@@ -177,22 +188,33 @@ def read(path):
             except (ValueError, AssertionError):
                 fail(f'{path} row {n}: expected name, 9 rotation and 3 translation numbers')
             rows.append((r[0], m, v[9:]))
-    if len(rows) < 2:
-        fail(f'{path}: at least two poses')
+    if len(rows) < least:
+        fail(f'{path}: at least {least} pose(s)')
     return rows
 
 
-if __name__ == '__main__':
+def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('fixed')
     p.add_argument('moving')
     p.add_argument('path')
+    p.add_argument('--control', required=True)
     p.add_argument('--tol', type=float, default=.05)
     p.add_argument('--facet', type=float, default=.02)
     a = p.parse_args()
     if not (a.tol > 0 and a.facet > 0):
         fail('tol and facet must be above 0')
     s = Sweep(load(a.fixed, a.facet/4), load(a.moving, a.facet/4), a.tol, a.facet)
+    for n, m, t in read(a.control, 1):
+        if s.gap(s.pose(m, t), 1e-6) >= -a.tol:
+            fail(f'{a.control}: pose {n} does not clash, so the coordinates or files are wrong')
     r = s.check([(n, s.pose(m, t)) for n, m, t in read(a.path)])
     print(json.dumps(dict(r, queries=s.queries, tol=a.tol, facet=a.facet), ensure_ascii=False))
-    sys.exit(r['result'] == 'clash')
+    return int(r['result'] == 'clash')
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except Exception as e:                                    # a traceback would exit 1, which means clash
+        fail(f'{type(e).__name__}: {e}')
