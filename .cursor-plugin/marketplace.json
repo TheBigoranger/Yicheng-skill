@@ -4,7 +4,7 @@
     "name": "TheBigoranger"
   },
   "metadata": {
-    "description": "Lecture reconstruction, mechanical engineering and price comparison.",
+    "description": "Lecture reconstruction, mechanical engineering, 3D model publishing and price comparison.",
     "version": "2.0.0"
   },
   "plugins": [
@@ -22,6 +22,11 @@
       "name": "shopping-tools",
       "source": "./plugins/shopping-tools",
       "description": "Compare matching products, availability, discounts and delivered prices across retailers."
+    },
+    {
+      "name": "publishing-tools",
+      "source": "./plugins/publishing-tools",
+      "description": "Publish a 3D modelling project to Printables and the owner's website after one approved preview."
     }
   ]
 }

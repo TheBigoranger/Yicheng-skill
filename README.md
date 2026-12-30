@@ -1,12 +1,13 @@
 # Yicheng Skills
 
-一个仓库，三个可独立安装的插件。五个技能共用同一份源码。仓库为私有时，先确保当前终端可以读取 `TheBigoranger/Yicheng-skill`。
+一个仓库，四个可独立安装的插件。六个技能共用同一份源码。仓库为私有时，先确保当前终端可以读取 `TheBigoranger/Yicheng-skill`。
 
 | 插件 | 技能 | 用途 |
 | --- | --- | --- |
 | [lecture-tools](plugins/lecture-tools/skills/lecpdf-to-ada-tex/SKILL.md) | `lecpdf-to-ada-tex` | 将讲义 PDF 重建为可编辑、有结构标签的 LuaLaTeX，保留数学推导和图示 |
 | [mechanical-tools](plugins/mechanical-tools/skills/) | [solidworks-design](plugins/mechanical-tools/skills/solidworks-design/SKILL.md)、[orca-print-prep](plugins/mechanical-tools/skills/orca-print-prep/SKILL.md)、[solidworks-to-orca](plugins/mechanical-tools/skills/solidworks-to-orca/SKILL.md) | 机械方案与打印计划的独立复核、建模验证、设计验收和切片预览 |
 | [shopping-tools](plugins/shopping-tools/skills/price-hunt/SKILL.md) | `price-hunt` | 核对同款、库存、优惠、配送和到手价 |
+| [publishing-tools](plugins/publishing-tools/skills/publish-3d-model/SKILL.md) | `publish-3d-model` | 将 3D 建模项目整理成预览，经确认后发布到 Printables 和个人网站 |
 
 ## 按宿主安装
 
@@ -19,6 +20,7 @@ codex plugin marketplace add TheBigoranger/Yicheng-skill
 codex plugin add lecture-tools@yicheng-skill
 codex plugin add mechanical-tools@yicheng-skill
 codex plugin add shopping-tools@yicheng-skill
+codex plugin add publishing-tools@yicheng-skill
 ```
 
 ### Claude Code
@@ -28,6 +30,7 @@ claude plugin marketplace add TheBigoranger/Yicheng-skill
 claude plugin install lecture-tools@yicheng-skill
 claude plugin install mechanical-tools@yicheng-skill
 claude plugin install shopping-tools@yicheng-skill
+claude plugin install publishing-tools@yicheng-skill
 ```
 
 ### Cursor 和 Antigravity
@@ -45,6 +48,7 @@ cd Yicheng-skill
 agy plugin install ./plugins/lecture-tools
 agy plugin install ./plugins/mechanical-tools
 agy plugin install ./plugins/shopping-tools
+agy plugin install ./plugins/publishing-tools
 ```
 
 **Cursor** 的插件目录由 [Marketplace 清单](.cursor-plugin/marketplace.json) 定义。若客户端没有接入私有 Marketplace，可把所选插件 `skills/` 内的技能文件夹完整复制到目标项目的 `.cursor/skills/`。**Antigravity IDE** 对应路径为 `.agents/skills/`。机械插件的三个技能应保持同级，复制时避免覆盖已有同名目录。更新手动安装的副本时一并更新脚本和资料。
@@ -56,6 +60,7 @@ agy plugin install ./plugins/shopping-tools
 - **讲义**需要 Python 3.10+、PyMuPDF 和支持 tagging、LuaMML、unicode-math、TikZ 的 LuaLaTeX。检查结果仍需人工核对阅读顺序和语义。仓库里的 `.cursor/skills/verify-lecpdf` 仅供维护者回归测试，未随插件安装。
 - **机械**的检索、网格及走线检查使用 Python 标准库。设计和打印工作流需要宿主能创建不继承对话的独立任务。原生建模、运动和仿真需要 Windows 上相应的 SolidWorks、Interop、PowerShell 及所需模块，动画检查还用到 FFmpeg 和 FFprobe。OrcaSlicer MCP 及其官方技能需单独配置。离线 `--ad5m` 构建仅适用于匹配的 Adventurer 5M 预设，可用 `ORCASLICER_EXE` 指向程序绝对路径。预览流程不下发打印任务。
 - **比价**需要实时商品来源。地区和邮编取自当前用户提供的信息。试券取决于渠道权限和可恢复的隔离购物车。
+- **模型发布**需要 Windows、SolidWorks、uv、Node.js、Git、SSH、`humanizer` 技能，以及已登录 Printables 的 Claude in Chrome。网站仓库、树莓派主机和隐私词写在技能的 `config.json`，仅适用于仓库所有者的环境。
 
 ### Mechanical Tools 2.0.0
 
