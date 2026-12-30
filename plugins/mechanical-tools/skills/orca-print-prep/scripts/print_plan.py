@@ -61,24 +61,33 @@ def validate_settings(settings):
             'invalid print plan infill or support')
 
 
-def bind_design(origin,files):
+def bind_design(plan,files,meshes):
+    origin=plan.get('origin')
     if origin=='external':
         return
+    trials=[]
     require(isinstance(origin,dict) and origin,'declare print origin and current design receipts')
     for path,sha in origin.items():
         receipt=Path(path)
         require(receipt.is_absolute() and receipt.name=='evidence.json' and digest(receipt)==sha,
                 'changed design evidence')
         data=semantic_gate.load_json(receipt.read_bytes())
-        require(isinstance(data,dict) and data.get('format')==3 and data.get('action') in ('part','motion')
+        require(isinstance(data,dict) and data.get('format')==3 and data.get('action') in ('part','motion','trial')
                 and isinstance(data.get('files'),dict) and isinstance(data.get('spec'),str)
                 and Path(data['spec']).is_absolute(),'expected current design evidence')
         files[str(receipt.resolve())]=sha
+        if data['action']=='trial':
+            require(all(Path(f).is_file() and digest(f)==s for f,s in data['files'].items()),'changed file in the design evidence of the test piece')
+            require(data['revision']==plan['revision'],'print a test piece under its own revision')
+            trials.append(data['files'][data['stl']])
         for name in ('semantic.json','approval.json'):
             file=Path(data['spec']).with_name(name)
             require(str(file) in data['files'] and file.is_file() and digest(file)==data['files'][str(file)],
                     'missing or stale design review or approval')
             files[str(file.resolve())]=data['files'][str(file)]
+    # A test piece is printed as a job of its own, from its own STL
+    require(not trials or (len(origin)==1 and len(meshes)==len(plan['inputs'])==1 and {digest(m) for m in meshes}==set(trials)),
+            'a test piece receipt does not cover this: print the test piece alone, from its own STL')
 
 
 def read(folder):
@@ -118,7 +127,7 @@ def read(folder):
         require(projects and not meshes and scope!='selective' and not plan['settings'] and 'origin' not in plan,
                 'read-only inspect requires one original project and no tuning')
     else:
-        bind_design(plan.get('origin'),files)
+        bind_design(plan,files,meshes)
         require((scope=='single' and not projects) or scope=='whole' or
                 (scope=='selective' and projects),'expected original 3MF for edits or STL for single')
         names={name[:-4] if name.lower().endswith('.stl') else name

@@ -4,8 +4,10 @@ CASE.json (mm, N, MPa): {"step":"part.step","E":3500,"nu":0.36,"fixed":[[x,y,z],
 "fixed" and "at" are points on the faces meant. A force is spread evenly over its faces: split the face in CAD to load only a patch. Export STEP after the split. "area" is the loaded area meant, and a face more than 5% off stops the run.
 "order" is 3 unless given: thin walls reach the same accuracy with fewer nodes than at order 2.
 "points": where the stress is wanted, a little inside the part. The peak at a sharp inner corner grows with every finer mesh, so judge by the points and by "change".
-"limit" is the allowable von Mises stress at the points. "size" takes two or three mesh sizes, run coarse to fine. "change" compares the last two.
-Prints JSON. Exits 0 for pass, 1 for over (a point exceeds the limit) or unsettled (a point still moves by more than 5% of the limit), 2 for a wrong case, 3 with a "fallback" when NGSolve is missing or cannot solve it."""
+"limit" is the allowable von Mises stress at the points. For a printed part give "layer":[nx,ny,nz], the normal of the layers in STEP coordinates, and "layer_limit", the allowable tension across them. "principal_limit" is optional, for a brittle material.
+"principal" is the largest principal stress. "layer" is the normal stress across the layers. Tension is positive in both. "size" takes two or three mesh sizes, run coarse to fine, each with at least 10% more nodes than the one before. "change" compares the last two.
+"peaks_over" lists where the largest stress of the whole part exceeds a limit although the points do not. Only at a sharp inner corner may it be ignored. Elsewhere add a point there and run again.
+Prints JSON. Exits 0 for pass, 1 for over (a point exceeds a limit) or unsettled (a point still moves by more than 5% of a limit), named in "judged", 2 for a wrong case, 3 with a "fallback" when NGSolve is missing or cannot solve it."""
 import json
 import math
 import os
@@ -34,8 +36,8 @@ def unavailable(text):
 try:
     import numpy as np
     from netgen.occ import OCCGeometry, Pnt, Vertex
-    from ngsolve import (CF, TET, VOL, BilinearForm, GridFunction, Grad, Id, InnerProduct, Integrate, IntegrationRule, LinearForm, Mesh,
-                         Preconditioner, SetNumThreads, Sym, TaskManager, Trace, VectorH1, ds, dx, solvers, sqrt, x, y, z)
+    from ngsolve import (CF, TET, VOL, BilinearForm, Det, GridFunction, Grad, Id, IfPos, InnerProduct, Integrate, IntegrationRule, LinearForm, Mesh, Norm,
+                         Preconditioner, Projector, SetNumThreads, Sym, TaskManager, Trace, VectorH1, acos, cos, ds, dx, solvers, sqrt, x, y, z)
 except ImportError as e:
     unavailable(f'NGSolve is not available: {e}')
 
@@ -96,6 +98,11 @@ def run(c):
         # Reaction from the residual at the fixed face: it closes only when loads and restraint are where they should be
         r = b.vec.CreateVector()
         r.data = a.mat*w.vec - b.vec
+        free = r.CreateVector()
+        free.data = Projector(V.FreeDofs(), True)*r
+        if not Norm(free) <= 1e-6*Norm(b.vec):
+            unavailable(f'not solved at size {h}: residual {Norm(free):.3g} after {cg.iterations} iterations')
+        r.data -= free
         one = GridFunction(V)
         reaction = []
         for i in range(3):
@@ -105,23 +112,36 @@ def run(c):
             unavailable(f'not in balance at size {h}: force {total.tolist()}, reaction {reaction}, {cg.iterations} iterations')
         s = stress(w)
         dev = s - Trace(s)/3*Id(3)
-        mises = sqrt(1.5*InnerProduct(dev, dev))
-        try:
-            at = [float(mises(m(*q))) for q in c.get('points', [])]
-        except Exception:
-            fail('a point lies outside the part')
+        j2 = InnerProduct(dev, dev)/2 + 1e-30
+        lode = 1.5*math.sqrt(3)*Det(dev)/(j2*sqrt(j2))
+        lode = IfPos(lode-1, 1, IfPos(-1-lode, -1, lode))
+        want = dict(mises=sqrt(3*j2), principal=Trace(s)/3 + 2*sqrt(j2/3)*cos(acos(lode)/3))
+        if 'layer' in c:
+            n = np.array(c['layer'], float)/np.abs(c['layer']).max()                # first to a middling size: squares of tiny numbers lose digits
+            n = CF(tuple(n/np.linalg.norm(n)))
+            want['layer'] = InnerProduct(s*n, n)
         inside = m.MapToAllElements(IntegrationRule(TET, 2*p), VOL)
-        peak = np.asarray(mises(inside)).ravel()
-        k = int(peak.argmax())
-        where = np.asarray(CF((x, y, z))(inside))[k]
+        found = {}
+        for key, f in want.items():
+            try:
+                found[key+'_at_points'] = [round(float(f(m(*q))), 4) for q in c.get('points', [])]
+            except Exception:
+                fail('a point lies outside the part')
+            peak = np.asarray(f(inside)).ravel()
+            k = int(peak.argmax())
+            found[key+'_peak'] = round(float(peak[k]), 3)
+            found['peak_at' if key == 'mises' else key+'_peak_at'] = [round(q, 2) for q in np.asarray(CF((x, y, z))(inside))[k]]
         move = max(float(sqrt(InnerProduct(w, w))(m(*vert.point))) for vert in m.vertices)
-        rows.append(dict(size=h, nodes=V.ndof//3, max_move=round(move, 5), mises_at_points=[round(q, 4) for q in at], mises_peak=round(float(peak[k]), 3),
-                         peak_at=[round(q, 2) for q in where], work=InnerProduct(b.vec, w.vec)/2, reaction=[round(q, 5) for q in reaction], seconds=round(time.perf_counter()-t0, 2)))
+        rows.append(dict(size=h, nodes=V.ndof//3, max_move=round(move, 5), **found,
+                         work=InnerProduct(b.vec, w.vec)/2, reaction=[round(q, 5) for q in reaction], seconds=round(time.perf_counter()-t0, 2)))
+    if any(new['nodes'] < 1.1*old['nodes'] for old, new in zip(rows, rows[1:])):
+        fail(f"sizes {sorted(c['size'], reverse=True)} gave {[r['nodes'] for r in rows]} nodes, nearly the same mesh: use sizes further apart, the last one smaller")
     out = dict(result='ok', solver='NGSolve', runs=rows)
     if len(rows) > 1:
         old, new = rows[-2:]
         d = lambda i, j: abs(i-j)/max(abs(j), 1e-12)
-        out['change'] = dict(max_move=round(d(old['max_move'], new['max_move']), 4), mises_at_points=[round(d(i, j), 4) for i, j in zip(old['mises_at_points'], new['mises_at_points'])], mises_peak=round(d(old['mises_peak'], new['mises_peak']), 4))
+        out['change'] = {k: [round(d(i, j), 4) for i, j in zip(old[k], v)] if k.endswith('_points') else round(d(old[k], v), 4)
+                         for k, v in new.items() if k.endswith(('_points', '_peak', '_move'))}
     return out
 
 
@@ -137,13 +157,30 @@ def main():
         fail('usage: stress.py CASE.json')
     with open(sys.argv[1], encoding='utf-8') as f:
         case = json.load(f)
-    if not (case.get('limit', 0) > 0 and case.get('points') and len(set(case['size'])) in (2, 3) and all('area' in l for l in case['loads'])):
-        fail('give a limit above 0, at least one point, two or three sizes, and the area of each load')
+    try:
+        numbers = [case['E'], case['nu'], *case['size'], *(q for l in case['loads'] for q in (*l['force'], l.get('area', 1))),
+                   *(case[k] for k in ('limit', 'principal_limit', 'layer_limit') if k in case),
+                   *(q for l in [*case['fixed'], *case.get('points', []), *(a for l in case['loads'] for a in l['at']), case.get('layer', [0]*3)] for q in l)]
+        vectors = [*case['fixed'], *case.get('points', []), *(l['force'] for l in case['loads']), case.get('layer', [0]*3)]
+        sound = np.isfinite(np.array(numbers, float)).all() and all(len(q) == 3 for q in vectors) and min(case['size']) > 0
+    except (TypeError, KeyError) as e:
+        fail(f'incomplete case: {type(e).__name__} {e}')
+    if not (sound and case.get('order', 3) in range(1, 7)):
+        fail('give finite numbers, three coordinates each, sizes above 0 and an order from 1 to 6')
+    if ('layer' in case) != ('layer_limit' in case) or ('layer' in case and not (any(case['layer']))):
+        fail('give layer, a direction, together with layer_limit')
+    limits = {k: case[n] for k, n in (('mises', 'limit'), ('principal', 'principal_limit'), ('layer', 'layer_limit')) if n in case}
+    if not (limits.get('mises') and min(limits.values()) > 0 and case.get('points') and len(set(case['size'])) == len(case['size']) in (2, 3) and all('area' in l for l in case['loads'])):
+        fail('give limits above 0, at least one point, two or three different sizes, and the area of each load')
+    if not (case['loads'] and case['fixed'] and min(l['area'] for l in case['loads']) > 0 and all(any(l['force']) for l in case['loads']) and case['E'] > 0 and -1 < case['nu'] < .5):
+        fail('give loads, fixed faces, areas and E above 0, and nu between -1 and 0.5')
     SetNumThreads(min(8, os.cpu_count() or 1))
     with TaskManager():
         out = run(case)
-    old, new = (r['mises_at_points'] for r in out['runs'][-2:])
-    out['result'] = judge(new, case['limit'], [abs(i-j) for i, j in zip(old, new)])
+    old, new = out['runs'][-2:]
+    out['judged'] = {k: judge(new[k+'_at_points'], v, [abs(i-j) for i, j in zip(old[k+'_at_points'], new[k+'_at_points'])]) for k, v in limits.items()}
+    out['peaks_over'] = {k: new['peak_at' if k == 'mises' else k+'_peak_at'] for k, v in limits.items() if new[k+'_peak'] > v and out['judged'][k] != 'over'}
+    out['result'] = next((r for r in ('over', 'unsettled') if r in out['judged'].values()), 'pass')
     print(json.dumps(out, ensure_ascii=False))
     return int(out['result'] != 'pass')
 

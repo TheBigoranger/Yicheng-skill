@@ -6,7 +6,7 @@ from _legacy import load
 def main():
     args = sys.argv[1:]
     if not args or args[0] in ('-h','--help') or args in (['verify','-h'], ['verify','--help']):
-        print('solidworks-design: stamp, archive, part, clip, frames, motion, verify REV RECEIPT {part,clip,motion}')
+        print('solidworks-design: stamp, archive, status, part, clip, frames, motion, trial, verify REV RECEIPT {part,clip,motion,trial}')
         print('orca-print-prep: print-plan, copy, paths --plan FOLDER, verify REV RECEIPT paths --plate N')
         sys.exit(0 if args else 2)
     printing = args[0] in ('copy','paths','print-plan') or (args[0]=='verify' and
