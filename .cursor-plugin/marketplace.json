@@ -16,17 +16,12 @@
     {
       "name": "mechanical-tools",
       "source": "./plugins/mechanical-tools",
-      "description": "Design and verify SolidWorks parts, search the built-in atlas, and review OrcaSlicer previews."
+      "description": "Design and verify SolidWorks parts, search the built-in atlas, review OrcaSlicer previews, and publish finished models."
     },
     {
       "name": "shopping-tools",
       "source": "./plugins/shopping-tools",
       "description": "Compare matching products, availability, discounts and delivered prices across retailers."
-    },
-    {
-      "name": "publishing-tools",
-      "source": "./plugins/publishing-tools",
-      "description": "Publish a 3D modelling project to Printables and the owner's website after one approved preview."
     }
   ]
 }

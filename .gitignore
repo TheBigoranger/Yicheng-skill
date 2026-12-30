@@ -19,10 +19,10 @@
 !/plugins/*/skills/*/scripts/*.py
 !/plugins/*/skills/*/scripts/*.ps1
 !/plugins/lecture-tools/skills/lecpdf-to-ada-tex/assets/lecture.tex
-!/plugins/publishing-tools/skills/publish-3d-model/config.json
-!/plugins/publishing-tools/skills/publish-3d-model/scripts/*.mjs
-!/plugins/publishing-tools/skills/publish-3d-model/scripts/*.cs
-!/plugins/publishing-tools/skills/publish-3d-model/tests/*.py
+!/plugins/mechanical-tools/skills/publish-3d-model/config.json
+!/plugins/mechanical-tools/skills/publish-3d-model/scripts/*.mjs
+!/plugins/mechanical-tools/skills/publish-3d-model/scripts/*.cs
+!/plugins/mechanical-tools/skills/publish-3d-model/tests/*.py
 !/plugins/mechanical-tools/skills/solidworks-design/library/atlas/catalog.json
 !/plugins/mechanical-tools/skills/solidworks-design/library/atlas/models.json
 !/plugins/mechanical-tools/skills/solidworks-design/library/atlas/selection.md

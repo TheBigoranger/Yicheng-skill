@@ -1,21 +1,22 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mechanical-tools",
-  "version": "2.0.0",
-  "description": "Design and verify SolidWorks parts, search the built-in atlas, and review OrcaSlicer previews.",
+  "version": "2.1.0",
+  "description": "Design and verify SolidWorks parts, search the built-in atlas, review OrcaSlicer previews, and publish finished models.",
   "author": {
     "name": "TheBigoranger"
   },
   "keywords": [
     "solidworks",
     "cad",
-    "orcaslicer"
+    "orcaslicer",
+    "printables"
   ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Mechanical Tools",
-        "shortDescription": "机械结构设计、验证与切片预览",
+        "shortDescription": "机械结构设计、验证、切片预览与模型发布",
         "category": "Productivity"
       }
     }

@@ -1,13 +1,12 @@
 # Yicheng Skills
 
-This repository holds four plugins that you can install separately. Between them they contain six skills, and every host uses the same source files. While the repository is private, make sure your terminal can read `TheBigoranger/Yicheng-skill` before you install.
+This repository holds three plugins that you can install separately. Between them they contain six skills, and every host uses the same source files. While the repository is private, make sure your terminal can read `TheBigoranger/Yicheng-skill` before you install.
 
 | Plugin | Skills | What it does |
 | --- | --- | --- |
 | [lecture-tools](plugins/lecture-tools/skills/lecpdf-to-ada-tex/SKILL.md) | `lecpdf-to-ada-tex` | Rebuilds lecture PDFs as editable, tagged LuaLaTeX, keeping the derivations and diagrams |
-| [mechanical-tools](plugins/mechanical-tools/skills/) | [solidworks-design](plugins/mechanical-tools/skills/solidworks-design/SKILL.md), [orca-print-prep](plugins/mechanical-tools/skills/orca-print-prep/SKILL.md), [solidworks-to-orca](plugins/mechanical-tools/skills/solidworks-to-orca/SKILL.md) | Reviews mechanical designs and print plans independently, verifies models, runs design acceptance and previews slices |
+| [mechanical-tools](plugins/mechanical-tools/skills/) | [solidworks-design](plugins/mechanical-tools/skills/solidworks-design/SKILL.md), [orca-print-prep](plugins/mechanical-tools/skills/orca-print-prep/SKILL.md), [solidworks-to-orca](plugins/mechanical-tools/skills/solidworks-to-orca/SKILL.md), [publish-3d-model](plugins/mechanical-tools/skills/publish-3d-model/SKILL.md) | Reviews mechanical designs and print plans independently, verifies models, runs design acceptance, previews slices and, once you approve a preview, publishes finished models to Printables and a personal website |
 | [shopping-tools](plugins/shopping-tools/skills/price-hunt/SKILL.md) | `price-hunt` | Checks that products match, then compares stock, discounts, shipping and the final delivered price |
-| [publishing-tools](plugins/publishing-tools/skills/publish-3d-model/SKILL.md) | `publish-3d-model` | Turns a 3D modelling project into a preview and, once you approve it, publishes it to Printables and a personal website |
 
 ## Install by host
 
@@ -20,7 +19,6 @@ codex plugin marketplace add TheBigoranger/Yicheng-skill
 codex plugin add lecture-tools@yicheng-skill
 codex plugin add mechanical-tools@yicheng-skill
 codex plugin add shopping-tools@yicheng-skill
-codex plugin add publishing-tools@yicheng-skill
 ```
 
 ### Claude Code
@@ -30,7 +28,6 @@ claude plugin marketplace add TheBigoranger/Yicheng-skill
 claude plugin install lecture-tools@yicheng-skill
 claude plugin install mechanical-tools@yicheng-skill
 claude plugin install shopping-tools@yicheng-skill
-claude plugin install publishing-tools@yicheng-skill
 ```
 
 ### Cursor and Antigravity
@@ -48,10 +45,9 @@ For the **Antigravity CLI**, install the plugins you need from the repository ro
 agy plugin install ./plugins/lecture-tools
 agy plugin install ./plugins/mechanical-tools
 agy plugin install ./plugins/shopping-tools
-agy plugin install ./plugins/publishing-tools
 ```
 
-For **Cursor**, the [marketplace manifest](.cursor-plugin/marketplace.json) defines the plugin directories. If your client isn't connected to a private marketplace, copy the complete skill folders from the chosen plugin's `skills/` into `.cursor/skills/` in the target project. The **Antigravity IDE** uses `.agents/skills/` instead. Keep the three mechanical skills side by side, and avoid overwriting existing directories with the same names. When you update a copy installed by hand, update its scripts and reference files too.
+For **Cursor**, the [marketplace manifest](.cursor-plugin/marketplace.json) defines the plugin directories. If your client isn't connected to a private marketplace, copy the complete skill folders from the chosen plugin's `skills/` into `.cursor/skills/` in the target project. The **Antigravity IDE** uses `.agents/skills/` instead. Keep the mechanical skills side by side, and avoid overwriting existing directories with the same names. When you update a copy installed by hand, update its scripts and reference files too.
 
 [Codex plugins](https://developers.openai.com/plugins/build/plugins) · [Claude Code marketplaces](https://code.claude.com/docs/en/plugins/create-marketplace) · [Cursor's official template](https://github.com/cursor/plugin-template) · [Antigravity skills](https://antigravity.google/docs/skills/)
 
@@ -62,9 +58,9 @@ For **Cursor**, the [marketplace manifest](.cursor-plugin/marketplace.json) defi
 - **Price comparison** needs live product sources. The region and postcode come from what the current user provides. Testing coupons depends on what the retailer channel permits and on having an isolated cart that can be restored.
 - **Model publishing** needs Windows, SolidWorks, uv, Node.js, Git, SSH, the `humanizer` skill, and Claude in Chrome signed in to Printables. The website repository, Raspberry Pi host and private terms are set in the skill's `config.json`, which only fits the repository owner's setup.
 
-### Mechanical Tools 2.0.0
+### Mechanical Tools 2.1.0
 
-The three mechanical skills were upgraded together. An LLM turns the user's own words into parameters, and a separate reviewer in a fresh, isolated task checks each one against the original request. The main session checks that the task is real and the digest matches. Once the review passes, it assigns another task to do the work. Python validates structure, files and engineering values. If the host can't isolate tasks, read-only checks remain available, but anything that needs independent review stops.
+Version 2.1.0 adds `publish-3d-model`, which used to be the separate `publishing-tools` plugin. If you installed `publishing-tools`, uninstall it. The three design and print skills were upgraded together in 2.0.0. An LLM turns the user's own words into parameters, and a separate reviewer in a fresh, isolated task checks each one against the original request. The main session checks that the task is real and the digest matches. Once the review passes, it assigns another task to do the work. Python validates structure, files and engineering values. If the host can't isolate tasks, read-only checks remain available, but anything that needs independent review stops.
 
 - [Mechanical design](plugins/mechanical-tools/skills/solidworks-design/references/evidence.md) is reviewed before the option cards are shown. Sign-off requires `--seen`, `--approve-option` and `--reply` together. It permits modelling only. Exporting for print also needs acceptance of the finished part for that revision and the user's authorization.
 - [Print preparation](plugins/mechanical-tools/skills/orca-print-prep/references/print.md) starts with the `check.py print-plan FOLDER` preflight. Generating a toolpath receipt and the fallback `--ad5m` build both require `--plan FOLDER`. Custom parts from older versions without independent review must go back to the design stage and be verified again. Their existing files can still be checked read-only.
