@@ -66,6 +66,7 @@ class Review(Scenario):
 
     def test_drawing_must_be_unique_nonempty_and_local(self):
         (self.folder/'empty.svg').touch()
+        (self.folder/'FRONT.svg').write_text('<svg></svg>')  # a separate file on case-sensitive filesystems
         for names in ([], ['front.svg','FRONT.svg'], ['empty.svg'], ['../front.svg'], ['request.txt']):
             (self.folder/'proposal.json').write_text(json.dumps(self.proposal | dict(drawings=names)))
             with self.subTest(names=names), self.assertRaisesRegex(ValueError,'drawing'):
