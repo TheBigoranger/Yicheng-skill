@@ -5,7 +5,10 @@
 Needs pillow for pictures."""
 import ipaddress,argparse,json,os,re,struct,sys,zlib
 from pathlib import Path
-CONFIG=json.loads((Path(__file__).parents[1]/'config.json').read_text(encoding='utf-8'))
+# Personal, so it stays outside the repository. PUBLISH_3D_CONFIG names another file.
+CONFIG_FILE=Path(os.environ.get('PUBLISH_3D_CONFIG') or Path.home()/'.config/publish-3d-model/config.json')
+if not CONFIG_FILE.is_file():raise SystemExit(f'{CONFIG_FILE} is missing: copy config.example.json there and fill it in')
+CONFIG=json.loads(CONFIG_FILE.read_text(encoding='utf-8-sig'))
 PICTURES={'.jpg','.jpeg','.png','.gif','.webp'}
 PUBLIC=PICTURES|{'.stl','.sldprt'}
 TEXT=rb'[ !#-)+-;=@-\[\]-{}~\\]'  # printable, and allowed in a path

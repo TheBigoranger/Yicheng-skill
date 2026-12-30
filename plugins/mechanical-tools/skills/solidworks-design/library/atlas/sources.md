@@ -1,6 +1,6 @@
 # 数据来源
 
-本私有图鉴保留 500 张预览，包括上游照片、机构图、设计示意和本地渲染。按卡片查看发布者与来源。部分来源限制用途或未注明再分发授权。公开仓库、转发图片或用于商业项目前请逐项核对权限。个人试验记录、厂商手册和三维文件均不随插件安装。
+图鉴保留 490 张预览，包括上游照片、机构图、设计示意和本地渲染。按卡片查看发布者与来源。Flexure Fun、zero-g-hacks、4-Bar-Linkage-Claw-Mechanism 未见明确再分发许可，Tsugite 限个人及指定非商业研究，这些来源的 10 张卡片只留文字和原站链接，不附预览。标注 NC 的图片不得用于商业项目，转发时保留署名和原许可。个人试验记录、厂商手册和三维文件均不随插件安装。
 
 [结构选型指南](selection.md) · [按需获取清单和示例参数](models.json) · [离线图鉴](index.html)
 
@@ -32,7 +32,7 @@
 | [makersmakingchange/Open-Wobble-Switch](https://github.com/makersmakingchange/Open-Wobble-Switch/tree/d00f5ada350ce52acf0364699e74251e429055d9) | CC BY-SA 4.0 |
 | [makersmakingchange/Light-Touch-Switch](https://github.com/makersmakingchange/Light-Touch-Switch/tree/ced55d632c7affcbae4f9fb6122910f6d5ec5dc6) | 硬件 CERN-OHL-W-2.0，文档见 README |
 | [famichu/MagLev_Switch_MX](https://github.com/famichu/MagLev_Switch_MX/tree/e9cf3cdce5ec001c0a75850a7e13be93ddb640fc) | CC BY-NC-SA 4.0 |
-| [Jochen Gros / Friedrich Sulzer · C-Lab](https://jochen-gros.de/A/C-Lab.html) | CC BY-NC-SA 3.0 · 原图与 CAD，中文分析另写 |
+| [Jochen Gros / Friedrich Sulzer · C-Lab](https://jochen-gros.de/A/C-Lab.html) | [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/) · 原图与 CAD，中文分析另写 |
 | [STEMFIE · Paulo Kiefe](https://get.stemfie.org/) | CERN-OHL-W-2.0 · 原始零件及本地渲染 |
 | [OMRON · D2F](https://omronfs.omron.com/en_US/ecb/products/pdf/en-d2f.pdf) | 厂商资料，仅作选型核对 |
 | [Elesa+Ganter · GN 831](https://www.elesa-ganter.com/siteassets/PDF/EN/GN%20831.pdf) | 厂商资料，仅作选型核对 |

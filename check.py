@@ -39,6 +39,7 @@ def check():
         for key in expected:
             text=(base/'skills'/key/'SKILL.md').read_text('utf-8')
             require(('name: '+key) in text.split('---',2)[1].splitlines(), f'Check skill name for {key}')
+    require(not (plugin/'skills/publish-3d-model/config.json').exists(), 'Keep the personal config.json out of the repository')
     fixed = set()
     fixed.update(atlas/f for f in ('catalog.json','models.json','selection.md','sources.md','index.html','bd/LICENSE',
                                   'STEMFIE/variants.csv','STEMFIE/CERN-OHL-W-2.0.txt'))
@@ -69,8 +70,11 @@ def check():
     require(files==419,'Check snapshot fingerprints')
     for r in data['rows']:
         require(r['src'] in data['sources'] and 'revision' not in r,'Unexpected project entry')
-        require(re.fullmatch(r'views/[\w-]+\.(webp|png|jpg|gif|svg)',r['img']), 'Missing or invalid image')
-        fixed.add(atlas/r['img'])
+        if r['img']:
+            require(re.fullmatch(r'views/[\w-]+\.(webp|png|jpg|gif|svg)',r['img']), 'Invalid image')
+            fixed.add(atlas/r['img'])
+        else:
+            require(r['src'] in ('zero','flex','claw','tsugite'), f"Missing image for {r['id']}")  # no right to redistribute
         if r['id'] in models['cards']:
             card = models['cards'][r['id']]
             require(card and r['packages']=={key:packs[key]['url'] for key in card}, 'Check card URLs')
@@ -82,7 +86,7 @@ def check():
         for name in r['files']:
             require(name.startswith('bd/') and (atlas/name).is_file() and (atlas/name).resolve().is_relative_to(atlas), 'Unexpected or missing data file')
     dims = list((atlas/'bd').glob('data*/*.csv'))
-    require(len(dims)==65 and sum(f.parent==atlas/'views' for f in fixed)==500 and
+    require(len(dims)==65 and sum(f.parent==atlas/'views' for f in fixed)==490 and
             len({part['pic'] for r in data['rows'] for part in r.get('parts',[])})==348,'Check parameter and preview counts')
     fixed.update(dims)
     for path in (skill/'library').rglob('*'):
@@ -102,7 +106,7 @@ def check():
     require(not fixed,f'Missing release files: {fixed}')
     part, = search.lookup(skill/'library','SPN-NUT-0022',5)
     require(not part['missing'] and 'p34-003.step' in part['downloads'],'Check search and downloads')
-    print('OK: 3 plugins, 6 skills, 219 entries, 3394 variants, 419 STEMFIE fingerprints, 500 previews, 65 dimension tables, 150 on-demand cards, 24 render recipes')
+    print('OK: 3 plugins, 6 skills, 219 entries, 3394 variants, 419 STEMFIE fingerprints, 490 previews, 65 dimension tables, 150 on-demand cards, 24 render recipes')
 
 if __name__=='__main__':
     check()
