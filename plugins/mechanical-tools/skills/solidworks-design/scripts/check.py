@@ -249,7 +249,25 @@ def verify(receipt, revision, action, plate=None):
     return data
 
 
+ERRORS=(ValueError,KeyError,IndexError,TypeError,OverflowError,AttributeError,csv.Error,InvalidOperation,OSError,subprocess.SubprocessError)
+
+
+def receipts(folder,revision):
+    found=sorted(folder.resolve().rglob('evidence.json'))
+    need(found,'no evidence.json in '+str(folder))
+    result={}
+    for receipt in found:
+        try:
+            verify(receipt,revision,document(receipt.read_bytes(),exact=False)['action'])
+            result[str(receipt)]='keep'
+        except ERRORS as exc:
+            result[str(receipt)]=f'rerun: {exc}'
+    return result
+
+
 def run(a):
+    if a.action=='status':
+        return receipts(a.folder,a.revision)
     if a.action=='stamp':
         return dict(setup_sha256=stamp(a.spec,a.plan,a.references))
     if a.action == 'archive':
@@ -326,6 +344,9 @@ def main():
     p.add_argument('plan',type=Path)
     p.add_argument('references',type=Path,nargs='+',help='one path per distinct file or per instance. Use unique filenames for different paths')
     actions.add_parser('archive', help='validate status fields in a new library note').add_argument('note',type=Path)
+    p=actions.add_parser('status',help='after a change, list which receipts to keep and which checks to rerun')
+    p.add_argument('revision')
+    p.add_argument('folder',type=Path)
     for name, fields in dict(part='cad',clip='cad table',
                              frames='assembly video start contact end', motion='assembly study video start contact end', verify='receipt').items():
         p = actions.add_parser(name)
@@ -347,7 +368,7 @@ def main():
     try:
         result = run(a)
         print(json.dumps(result,ensure_ascii=False,indent=2))
-    except (ValueError,KeyError,IndexError,TypeError,OverflowError,AttributeError,csv.Error,InvalidOperation,OSError,subprocess.SubprocessError) as exc:
+    except ERRORS as exc:
         sys.exit(f'Unverified: {exc}')
 
 

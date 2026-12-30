@@ -76,5 +76,32 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(e.exception.code, 2)
 
 
+    def test_command_needs_a_control_that_clashes(self):
+        import json
+        import os
+        import struct
+        import subprocess
+        import sys
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            m = Manifold.cube((1, 1, 1), True).to_mesh()
+            tri = m.vert_properties[:, :3][m.tri_verts].astype('<f4')
+            with open(os.path.join(d, 'a.stl'), 'wb') as f:
+                f.write(bytes(80)+struct.pack('<I', len(tri))+b''.join(bytes(12)+t.tobytes()+bytes(2) for t in tri))
+            def poses(name, *xs):
+                with open(os.path.join(d, name), 'w') as f:
+                    f.writelines(f'p{x},1,0,0,0,1,0,0,0,1,{x},0,0\n' for x in xs)
+            poses('clear.csv', 3, 4)
+            poses('through.csv', -3, 3)
+            poses('hit.csv', 0)
+            def go(path, control, moving='a.stl'):
+                r = subprocess.run([sys.executable, '-B', sweep.__file__, 'a.stl', moving, path, '--control', control], cwd=d, capture_output=True, text=True)
+                return r.returncode, json.loads(r.stdout)['result']
+            self.assertEqual(go('clear.csv', 'hit.csv'), (0, 'clear'))
+            self.assertEqual(go('through.csv', 'hit.csv'), (1, 'clash'))
+            self.assertEqual(go('clear.csv', 'clear.csv'), (2, 'error'))
+            self.assertEqual(go('clear.csv', 'hit.csv', 'none.stl'), (2, 'error'))      # a traceback would exit 1, clash
+
+
 if __name__ == '__main__':
     unittest.main()

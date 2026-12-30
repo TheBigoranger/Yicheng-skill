@@ -25,7 +25,7 @@ class Criteria(Scenario):
         self.terms.update(self.motion,cycle_ends=[4])
         for checks in [dict(unknown=True),dict(_returns_at={'Lever':[4]}),dict(returns_at={'Lever':[0]}),
                  dict(returns_at={'Lever':[True]}),dict(returns_at={'Lever':[3]}),dict(away_at={'Lever':[4]}),
-                 dict(cycle_returns=['Base']),dict(turns_per_cycle={'Lever':360}),dict(ms_steps=[2]),
+                 dict(cycle_returns=['Base']),dict(turns_per_cycle={'Lever':360}),dict(ms_steps=[2]),dict(home_defines_cycle=True),
                  dict(step_moves=[[1,'Lever','Base',6,20,.1]]),dict(return_windows=[['Lever',3,2]]),
                  dict(cycle_moves=[[2,'Lever','Base',6,29,.2]]),dict(turns_at={'Lever':{'2':[450,.2]}}),
                  dict(travel_limits={'Lever':[['Base',6,False,False,'','maximum',30]]}),
@@ -258,7 +258,7 @@ class Criteria(Scenario):
     def test_screen_rules_before_approval(self):
         base = dict(id='x',kind='hold',faces=1,limit=1)
         for rule in [dict(id='x',kind='min',limit=2),dict(id='x',kind='return',limit=0),
-                     dict(base,faces=True),dict(base,preload_mm=0),dict(base,preload_mm=1,faces=2),
+                     dict(base,faces=True),dict(base,faces=0),dict(base,preload_mm=0),dict(base,preload_mm=1,faces=2),
                      dict(base,strict='yes'),dict(base,typo=1),dict(base,included=['fit']),
                      dict(id='g',kind='gap',limit=0,offset_mm=1,axis_b=[0,0,1])]:
             with self.subTest(rule=rule), self.assertRaises(ValueError):
