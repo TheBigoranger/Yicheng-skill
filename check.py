@@ -18,7 +18,7 @@ def require(condition, message):
 
 def check():
     catalogs = ['.agents/plugins/marketplace.json','.claude-plugin/marketplace.json','.cursor-plugin/marketplace.json']
-    bundles = {'lecture-tools':{'lecpdf-to-ada-tex'},'mechanical-tools':{'solidworks-design','solidworks-to-orca','orca-print-prep'},'shopping-tools':{'price-hunt'}}
+    bundles = {'lecture-tools':{'lecpdf-to-ada-tex'},'mechanical-tools':{'solidworks-design','solidworks-to-orca','orca-print-prep'},'shopping-tools':{'price-hunt'},'publishing-tools':{'publish-3d-model'}}
     for path in catalogs:
         catalog = json.loads((root/path).read_text('utf-8'))
         entries = catalog['plugins']
@@ -102,7 +102,7 @@ def check():
     require(not fixed,f'Missing release files: {fixed}')
     part, = search.lookup(skill/'library','SPN-NUT-0022',5)
     require(not part['missing'] and 'p34-003.step' in part['downloads'],'Check search and downloads')
-    print('OK: 3 plugins, 5 skills, 219 entries, 3394 variants, 419 STEMFIE fingerprints, 500 previews, 65 dimension tables, 150 on-demand cards, 24 render recipes')
+    print('OK: 4 plugins, 6 skills, 219 entries, 3394 variants, 419 STEMFIE fingerprints, 500 previews, 65 dimension tables, 150 on-demand cards, 24 render recipes')
 
 if __name__=='__main__':
     check()
