@@ -205,7 +205,15 @@ motion 前重开已保存总装，激活批准配置。保留 study.json、trial
 {"revision": "R4-T1", "parent_sha256": "<父版 approval_sha256>", "same": [["格口净宽", 13.0, 13.0, "front.svg"], ["格深", 40.0, 40.0, "section.svg"]], "different": ["只保留两格", "新外壁厚 1.6"]}
 ```
 
-`trial.json` 在建模和检查后写。`results` 以父版 `rules` 的 id 为键，值为 JSON 结果文件和其中的字段。下例的父版只有一个工况，多个工况时每个工况各写一项。人工测量的结果也先写成 JSON。
+建模和检查后，写 `service.csv`，与成品同一种表、同一个判定程序，列名和采样按[装好后试用](#装好后试用)。每个工况、每步、每个采样时刻各一行，`step` 是 `stage` 在父版 `stages` 中的序号，从 1 起。min、max 判据的列名为 `id_单位`，由程序计算的判据（如保持力、合力）填它的输入列，不填结果。工况和步骤名照抄父版，`revision`、`configuration` 和 `cad_sha256` 用试件自己的。只填退出码为 0 的脚本结果或实测值，应力取最细一档网格中最不利的选定点，脚本原始输出留在旁边。壁厚等不随载荷变化的尺寸逐行重复填写：
+
+```csv
+revision,cad_sha256,configuration,case,step,stage,wall_mm,stress_MPa
+R4-T1,<T1.SLDPRT 的 SHA-256>,Default,hot,1,load,1.35,8.4
+R4-T1,<T1.SLDPRT 的 SHA-256>,Default,cold,1,load,1.35,10.9
+```
+
+`trial.json` 指向这张表。只有试件确实不适用的父版判据才在 `na` 写理由，合力与它的分量一起判或一起排除。父版有卡扣加 `no clip`，父版是装配体加 `no motion`。
 
 ```json
 {
@@ -214,7 +222,8 @@ motion 前重开已保存总装，激活批准配置。保留 study.json、trial
   "stl": "T1.stl",
   "material": "PETG",
   "scope": "scope.json",
-  "results": {"wall": ["wall.json", "min"], "stress": ["stress.json", "runs.-1.mises_at_points"]},
+  "configuration": "Default",
+  "source": "service.csv",
   "na": {"size": "试件比父版短"},
   "reply": "可以，先打试件"
 }

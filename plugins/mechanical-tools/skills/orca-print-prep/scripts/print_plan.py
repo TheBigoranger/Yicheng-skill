@@ -78,6 +78,7 @@ def bind_design(plan,files,meshes):
         files[str(receipt.resolve())]=sha
         if data['action']=='trial':
             require(all(Path(f).is_file() and digest(f)==s for f,s in data['files'].items()),'changed file in the design evidence of the test piece')
+            require('function' in data,'old receipt of the test piece: run check.py trial again')
             require(data['revision']==plan['revision'],'print a test piece under its own revision')
             trials.append(data['files'][data['stl']])
         for name in ('semantic.json','approval.json'):

@@ -58,7 +58,9 @@ For **Cursor**, the [marketplace manifest](.cursor-plugin/marketplace.json) defi
 - **Price comparison** needs live product sources. The region and postcode come from what the current user provides. Testing coupons depends on what the retailer channel permits and on having an isolated cart that can be restored.
 - **Model publishing** needs Windows, SolidWorks, uv, Node.js, Git, SSH, the `humanizer` skill, and Claude in Chrome signed in to Printables. The website repository, Raspberry Pi host and private terms are set in `~/.config/publish-3d-model/config.json`. Copy the skill's `config.example.json` there and fill it in. The skill is written for the repository owner's website.
 
-### Mechanical Tools 2.6.0
+### Mechanical Tools 2.6.1
+
+Version 2.6.1 checks a test piece with the same `service.csv` table and the same evaluator as a finished part. The separate list of file and field pairs in `trial.json` is gone, and receipts from 2.6.0 must be issued again.
 
 Version 2.6.0 shortens the design workflow. The main session asks for the available space, material, nozzle, build plate and source of the mating sizes in one message. A test piece that copies the interfaces of a signed revision needs one confirmation and a `check.py trial` receipt. Finished parts keep the full process. `wall.py` finds the thinnest walls of a whole part in seconds. `stress.py` also reports the largest principal stress and the tension across printed layers. Simulation with contact gets no second mesh when the first result is far from every limit. `Sw.cs` and `sw.ps1` hold the C# modelling code that used to be rewritten for each part.
 

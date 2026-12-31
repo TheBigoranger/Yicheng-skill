@@ -705,12 +705,12 @@ def sampling(spec,groups):
             need(set(map(number,required))<=actual,f'{case}/{i}: missing required sample tick')
 
 
-def evaluate(spec,source,plan=None,raw=None):
+def evaluate(spec,source,plan=None,raw=None,skip=()):
     with localcontext(prec=512):
-        return evaluate_cycle(spec,source,plan,raw)
+        return evaluate_cycle(spec,source,plan,raw,skip)
 
 
-def evaluate_cycle(spec,source,plan,raw):
+def evaluate_cycle(spec,source,plan,raw,skip):
     required_joint=validate_criteria(spec)
     if plan is not None:
         need(raw['files']==spec['instances'],'component file changed for an instance')
@@ -752,6 +752,8 @@ def evaluate_cycle(spec,source,plan,raw):
     indexed=station(spec,plan,raw) if plan else {}
     for rule in rules:
         key,kind=rule['id'],rule['kind']
+        if key in skip:
+            continue
         lower=kind in ('gap','hold','return','min')
         limit=number(rule['limit'])
         selected=rule.get('steps',list(range(1,count+1)))

@@ -253,7 +253,7 @@ class Projects(unittest.TestCase):
         self.assertIn(str(receipt),orca.print_plan.read(folder)[2])
         stl=next(iter(plan['inputs']))
         for listed,ok in ((str(self.dir/'semantic.json'),False),(stl,True)):    # a test piece receipt covers its own STL only
-            receipt.write_text(json.dumps(proof|dict(action='trial',revision=plan['revision'],stl=listed,files=proof['files']|{listed:check.digest(listed)})))
+            receipt.write_text(json.dumps(proof|dict(action='trial',function={},revision=plan['revision'],stl=listed,files=proof['files']|{listed:check.digest(listed)})))
             plan['origin']={str(receipt):check.digest(receipt)}
             self.review(folder,plan)
             if ok:
