@@ -205,26 +205,10 @@ def functional_inputs(data, plan, replay=False):
     return spec,source
 
 
-def reading(path,key,**known):
-    """The numbers at a dotted key of a JSON result, such as min or runs.-1.mises_at_points, and the place they were read from."""
-    value=document(path.read_bytes())
-    need(value.get('result') in (None,'pass','ok','clear','contact'),f"{path.name} says {value.get('result')}")
-    place=[digest(path)]
-    for step in [None,*key.split('.')]:
-        if step is not None:
-            if isinstance(value,list):
-                step=range(len(value))[int(step)]      # -1 and the last index are the same place
-            place.append(step)
-            value=value[step]
-        for k,v in known.items() if isinstance(value,dict) else ():
-            need(value.get(k,v)==v,f'{path.name} was measured for another {k}: {value.get(k)}')
-    return [scalar(v) for v in (value if isinstance(value,list) else [value])],tuple(place)
-
-
-def trial(planfile,revision,signed,seen,files,issue=False):
+def trial(planfile,revision,signed,seen,files):
     """A test piece that copies the interfaces of a signed revision. Its limits are read from that revision."""
     plan=specification(planfile)
-    need(set(plan)=={'parent','cad','stl','material','scope','results','na','reply'},'check trial.json fields')
+    need(set(plan)=={'parent','cad','stl','material','scope','configuration','source','na','reply'},'check trial.json fields')
     scopefile=(planfile.parent/plan['scope']).resolve(strict=True)
     need(digest(scopefile)==seen,'the user confirmed another scope file')
     scope=document(scopefile.read_bytes())
@@ -243,42 +227,24 @@ def trial(planfile,revision,signed,seen,files,issue=False):
         need(scalar(old)==scalar(new),f'{name} differs from the parent: use the full process')
     rules={q['id']:q for q in terms['rules']}
     due={*rules,*(['no clip'] if terms['clip_targets'] else []),*(['no motion'] if terms['mode']!='part' else [])}      # with a space: never the id of a rule
-    results,na=plan['results'],plan['na']
-    need(set(results)<=rules.keys() and not set(results)&set(na) and set(results)|set(na)==due,
-         'give a result or a reason in na for each of: '+', '.join(sorted(due)))
-    need(results and all(isinstance(v,str) and v.strip() for v in na.values()),'need results, and a reason for each na')
+    na=plan['na']
+    need(set(na)<=due and due-rules.keys()<=set(na) and all(isinstance(v,str) and v.strip() for v in na.values()),
+         'in na give a reason for each criterion that does not apply to the test piece, of: '+', '.join(sorted(due)))
+    need(rules.keys()-na.keys(),'measure at least one criterion of the parent')
+    for q in rules.values():
+        need(q['kind']!='resultant' or len({k in na for k in (q['id'],*q['components'])})==1,f"{q['id']}: judge or exclude a combined load with all its components")
     cad=(planfile.parent/plan['cad']).resolve(strict=True)
     need(cad.suffix.lower()=='.sldprt','use the native part, not an export')
     stl=(planfile.parent/plan['stl']).resolve(strict=True)
     need(stl.suffix.lower()=='.stl','give the exported STL')
-    margins={}
-    for key,given in results.items():
-        q=rules[key]
-        need(q['kind']!='resultant',f'{key}: a combined load needs the full process')
-        if len(terms['cases'])==1 and isinstance(given,list):
-            given={terms['cases'][0]:given}
-        need(isinstance(given,dict) and set(given)==set(terms['cases']),f"{key}: give a reading for each load case, as "+json.dumps({c:['result.json','key'] for c in terms['cases']},ensure_ascii=False))
-        lower=q['kind'] in ('gap','hold','return','min')
-        limit=scalar(q['limit'])
-        found,places=[],set()
-        for case,(source,field) in given.items():
-            path=(planfile.parent/source).resolve(strict=True)
-            need(path not in (planfile,scopefile),f'{key}: give a measurement, not the plan')
-            need(not issue or path.stat().st_mtime>=cad.stat().st_mtime,f'{path.name} is older than {cad.name}: measure again')
-            some,place=reading(path,field,revision=revision,cad_sha256=digest(cad),configuration=terms['configuration'],case=case)
-            need(some,f'{key}: no reading at {field}')
-            need(place not in places or (q['kind']=='min' and q.get('unit')=='mm'),f'{key}: the same reading is given for two load cases')      # a wall is the same in all
-            places.add(place)
-            found+=some
-            files[str(path)]=digest(path)
-        need(q['kind'] not in ('min','max') or q.get('unit') not in service.LOAD_UNITS or min(found)>=0,f'{key}: a load is given as a magnitude')
-        actual=min(found) if lower else max(found)
-        margins[key]=(actual-limit)*(1 if lower else -1)
-        strict=q.get('strict') or (limit==0 and q['kind'] in ('gap','return'))
-        need(margins[key]>0 or (margins[key]==0 and not strict),f'{key}: {actual} fails the limit {limit}')
-    for path in (planfile,scopefile,cad,stl,*(parent/f for f in approval.files(parent))):
+    # The table and the evaluator of a finished part: every number has one address, its load case, step and criterion.
+    source=(planfile.parent/plan['source']).resolve(strict=True)
+    need(source.suffix.lower()=='.csv','give the measurements as service.csv')
+    # The signed criteria go in whole. What does not apply is only not judged, so nothing left changes its meaning.
+    function=service.evaluate(terms|dict(revision=revision,cad_sha256=digest(cad),configuration=plan['configuration']),source,skip=na)
+    for path in (planfile,scopefile,cad,stl,source,*(parent/f for f in approval.files(parent))):
         files[str(path)]=digest(path)
-    return dict(plan=str(planfile),spec=str(parent/'criteria.json'),cad=str(cad),stl=str(stl),signed=signed,seen=seen,margins={k:str(v) for k,v in margins.items()})
+    return dict(plan=str(planfile),spec=str(parent/'criteria.json'),cad=str(cad),stl=str(stl),signed=signed,seen=seen,function=function)
 
 
 def verify(receipt, revision, action, plate=None):
@@ -380,7 +346,7 @@ def run(a):
         need(getattr(a,'spec',None),'supply --spec from the selected design independently of the motion plan')
         data['spec']=str(a.spec.resolve())
     if a.action=='trial':
-        data.update(trial(inputs[0],a.revision,a.signed,a.seen,files,issue=True))
+        data.update(trial(inputs[0],a.revision,a.signed,a.seen,files))
     elif a.action=='part':
         data['cad']=str(a.cad.resolve())
         spec,source=functional_inputs(data,None)

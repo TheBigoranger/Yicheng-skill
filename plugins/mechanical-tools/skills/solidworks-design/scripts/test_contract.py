@@ -498,19 +498,27 @@ class TestPiece(Scenario):
     """The short process for a piece that copies the interfaces of a signed revision."""
     def setUp(self):
         super().setUp()
+        self.terms['sample_ticks']={}
         self.terms['rules']=[dict(id='wall',kind='min',unit='mm',limit=1.2),dict(id='size',kind='max',unit='mm',limit=215)]
         self.signed=approval.run(self.folder,self.review()['sha256'],'确认方案 B 和判据','B')['approval_sha256']
         self.piece=self.folder/'piece'
         self.piece.mkdir()
         (self.piece/'T1.SLDPRT').write_bytes(b'cad')
         (self.piece/'T1.stl').write_bytes(b'mesh')
-        (self.piece/'over.json').write_text('{"result":"over","min":2}')
-        (self.piece/'old.json').write_text('{"min":2}')
-        os.utime(self.piece/'old.json',(1,1))
-        (self.piece/'other.json').write_text('{"min":2,"revision":"R1"}')
-        (self.piece/'wall.json').write_text('{"min":1.3,"runs":[{"at":[1.4,1.1]}],"size":216}')
-        self.plan=dict(parent='..',cad='T1.SLDPRT',stl='T1.stl',material='PETG',scope='scope.json',
-                       results=dict(wall=['wall.json','min']),na=dict(size='shorter than the parent'),reply='可以，先打试件')
+        self.write([['tight','1','load',1.3]],'wall_mm')
+        self.plan=dict(parent='..',cad='T1.SLDPRT',stl='T1.stl',material='PETG',scope='scope.json',configuration='Default',
+                       source='service.csv',na=dict(size='shorter than the parent'),reply='可以，先打试件')
+
+    def write(self,rows,*channels,revision='R2-T1',configuration='Default',cad=b'cad'):
+        head=['revision','cad_sha256','configuration','case','step','stage',*channels]
+        sha=hashlib.sha256(cad).hexdigest()
+        (self.piece/'service.csv').write_text('\n'.join(','.join(map(str,r)) for r in [head,*([revision,sha,configuration,*r] for r in rows)]))
+
+    def sign(self,cases,rules,**terms):
+        self.terms.update(cases=cases,rules=rules,**terms)
+        for name in ('approval.json','semantic.json'):
+            (self.folder/name).unlink()
+        self.signed=approval.run(self.folder,self.review()['sha256'],'确认方案 B 和判据','B')['approval_sha256']
 
     def trial(self,signed=None,out='out',revision='R2-T1',seen=None,same=(('cell width',13.0,13.0,'front.svg'),),named='R2-T1',parent=None,**changes):
         scope=self.piece/'scope.json'
@@ -523,7 +531,7 @@ class TestPiece(Scenario):
         self.assertEqual(r.returncode,0,r.stderr)
         receipt=self.piece/'out/evidence.json'
         proof=check.verify(receipt,'R2-T1','trial')
-        self.assertEqual(proof['margins'],{'wall':'0.1'})
+        self.assertAlmostEqual(proof['function']['criteria']['wall']['margin'],0.1)
         for name in ('semantic.json','approval.json'):      # what the print plan looks for
             self.assertIn(str(Path(proof['spec']).with_name(name)),proof['files'])
         with self.assertRaises(ValueError):
@@ -535,36 +543,72 @@ class TestPiece(Scenario):
     def test_refusals(self):
         for i,(changes,message) in enumerate([
                 (dict(same=[['cell width',13.0,13.4,'front.svg']]),'full process'),(dict(same=[]),'interface'),(dict(material='PLA'),'full process'),
-                (dict(results=dict(wall=['wall.json','runs.-1.at'])),'fails'),(dict(results=dict(wall=['over.json','min'])),'says over'),(dict(results=dict(wall=['scope.json','same.0'])),'not the plan'),(dict(revision=' ',named=' '),'own revision'),(dict(named='R2-T2'),'another test piece'),(dict(parent='1'*64),'another test piece'),(dict(results=dict(wall=['old.json','min'])),'older than'),(dict(results=dict(wall=['other.json','min'])),'another revision'),(dict(revision='R2-T1 ',named='R2-T1 '),'own revision'),(dict(same=[['a',1,1,'x']]*2),'each once'),(dict(same=[['cell width',13.0,13.01,'front.svg']]),'full process'),(dict(results=dict(wall=['wall.json','min'],size=['wall.json','size']),na={}),'fails'),(dict(na={}),'size'),(dict(na=dict(size=' ')),'reason'),
-                (dict(results={},na=dict(size='x',wall='x')),'need results'),(dict(reply=''),'confirmation'),(dict(signed='0'*64,parent='0'*64),'host'),(dict(seen='0'*64),'another scope'),(dict(same=[['cell width',13.0,13.0,'']]),'where the parent'),(dict(stl='T1.SLDPRT'),'STL'),(dict(revision='R2',named='R2'),'own revision')]):
+                (dict(revision=' ',named=' '),'own revision'),(dict(named='R2-T2'),'another test piece'),(dict(parent='1'*64),'another test piece'),(dict(revision='R2-T1 ',named='R2-T1 '),'own revision'),
+                (dict(same=[['a',1,1,'x']]*2),'each once'),(dict(same=[['cell width',13.0,13.01,'front.svg']]),'full process'),(dict(na={}),'size_mm'),(dict(na=dict(size=' ')),'reason'),(dict(na=dict(sise='x')),'na'),
+                (dict(na=dict(size='x',wall='x')),'at least one'),(dict(configuration='Thick'),'configuration'),(dict(reply=''),'confirmation'),(dict(signed='0'*64,parent='0'*64),'host'),(dict(seen='0'*64),'another scope'),(dict(same=[['cell width',13.0,13.0,'']]),'where the parent'),(dict(stl='T1.SLDPRT'),'STL'),(dict(revision='R2',named='R2'),'own revision')]):
             r=self.trial(out=f'out{i}',**changes)
             with self.subTest(changes=changes):
                 self.assertNotEqual(r.returncode,0)
                 self.assertIn(message,r.stderr)
                 self.assertFalse((self.piece/f'out{i}/evidence.json').exists())
 
+    def test_same_table_and_evaluator_as_a_finished_part(self):
+        load=lambda k:dict(id=k,kind='min',unit='mm',limit=13)
+        self.sign(['hot','cold'],[load('front'),load('rear')])
+        table=lambda *rear:[['hot','1','load',13.4,rear[0]],['cold','1','load',13.2,rear[1]]]
+        for i,(rows,extra,message) in enumerate((
+                (table(13.2,13.1),{},''),(table(12.6,13.1),{},"rear: failed min"),(table(13.2,13.1)[:1],{},'missing worst case'),
+                ([table(13.2,13.1)[0]]*2,{},'tick'),(table('','13.1'),{},'decimal'),
+                (table(13.2,13.1),dict(revision='R2'),'stale'),(table(13.2,13.1),dict(cad=b'older'),'stale'),(table(13.2,13.1),dict(configuration='Thin'),'configuration'))):
+            self.write(rows,'front_mm','rear_mm',**extra)
+            r=self.trial(out=f'o{i}',na={})
+            with self.subTest(i=i):
+                self.assertIn(message,r.stderr)
+                self.assertEqual(r.returncode==0,not message,r.stderr)
+
     def test_loads_and_mechanisms_of_the_parent(self):
-        self.terms.update(cases=['hot','cold'],rules=[dict(id='clip',kind='max',unit='N',limit=10),dict(id='side',kind='max',unit='N',limit=10),
-                                                      dict(id='both',kind='resultant',unit='N',limit=10,angle_deg=90,mode='simultaneous',components=['clip','side'])])
-        (self.folder/'approval.json').unlink()
-        (self.folder/'semantic.json').unlink()
-        self.signed=approval.run(self.folder,self.review()['sha256'],'确认方案 B 和判据','B')['approval_sha256']
-        for name,load in (('hot',4),('cold',9),('hard',12)):
-            (self.piece/f'{name}.json').write_text(json.dumps(dict(push=load)))
-        each=dict(hot=['hot.json','push'],cold=['cold.json','push'])
-        na=dict(side='x',both='x')
-        self.assertIn('each load case',self.trial(results=dict(clip=['hot.json','push']),na=na).stderr)
-        self.assertIn('fails',self.trial(out='o1',results=dict(clip=each|dict(cold=['hard.json','push'])),na=na).stderr)
-        self.assertIn('combined',self.trial(out='o2',results=dict(clip=each,both=each),na=dict(side='x')).stderr)
-        self.assertIn('two load cases',self.trial(out='o4',results=dict(clip=each|dict(cold=['hot.json','push'])),na=na).stderr)
-        (self.piece/'both.json').write_text('{"rows":[{"case":"cold","push":11},{"case":"hot","push":7}],"plain":[11,7]}')
-        for i,(cold,hot,message) in enumerate((('rows.0.push','rows.1.push','fails'),('rows.1.push','rows.1.push','another case'),('plain.1','plain.-1','two load cases'))):
-            self.assertIn(message,self.trial(out=f'b{i}',results=dict(clip=dict(hot=['both.json',hot],cold=['both.json',cold])),na=na).stderr)
-        (self.piece/'cold.json').write_text('{"push":9,"case":"hot"}')
-        self.assertIn('another case',self.trial(out='o5',results=dict(clip=each),na=na).stderr)
-        (self.piece/'cold.json').write_text('{"push":9,"case":"cold"}')
-        r=self.trial(out='o3',results=dict(clip=each),na=na)
+        axis=lambda k:dict(id=k,kind='max',unit='N',limit=10)
+        self.sign(['hot'],[axis('clip'),axis('side'),dict(id='both',kind='resultant',unit='N',limit=10,angle_deg=90,mode='simultaneous',components=['clip','side'])])
+        self.write([['hot','1','load',0,8,8]],'tick','clip_N','side_N')
+        self.assertIn('failed resultant',self.trial(na={}).stderr)
+        for i,na in enumerate((['both'],['clip'],['clip','side'])):
+            self.assertIn('with all its components',self.trial(out=f'n{i}',na=dict.fromkeys(na,'x')).stderr)
+        self.write([['hot','1','load',0,6,6]],'tick','clip_N','side_N')
+        r=self.trial(out='o2',na={})
         self.assertEqual(r.returncode,0,r.stderr)
+
+    def test_an_exclusion_does_not_change_the_meaning_of_what_is_left(self):
+        # Clock: a duration column is no sensor clock, also when its limit does not apply
+        self.sign(['hot'],[dict(id='wall',kind='min',unit='mm',limit=1.2),dict(id='lag',kind='max',unit='ms',limit=20)],
+                  sample_ticks={'1':[0,10]},checks=dict(ms_steps=[1]))
+        lag=dict(lag='x')
+        self.write([['hot','1','load',0,0,1.3],['hot','1','load',10,10,1.3]],'tick','lag_ms','wall_mm')
+        self.assertIn('millisecond clock',self.trial(na=lag).stderr)
+        self.write([['hot','1','load',0,1.3],['hot','1','load',10,1.3]],'tick','wall_mm')
+        self.assertIn('millisecond clock',self.trial(out='o1',na=lag).stderr)
+        self.write([['hot','1','load',0,0,1.3],['hot','1','load',10,10,1.3]],'tick','sensor_ms','wall_mm')
+        r=self.trial(out='o2',na=lag)
+        self.assertEqual(r.returncode,0,r.stderr)
+
+    def test_excluded_id_may_look_like_a_table_field(self):
+        self.sign(['hot'],[dict(id='wall',kind='min',unit='mm',limit=1.2),dict(id='cad',kind='min',unit='mm',limit=100)])
+        self.write([['hot','1','load',1.3]],'wall_mm')
+        r=self.trial(na=dict(cad='shorter'))
+        self.assertEqual(r.returncode,0,r.stderr)
+
+    def test_directional_minima_of_a_joint_load_stay(self):
+        spec=dict(mode='assembly',cases=['hot'],stages=['load'],sample_ticks={},configuration='D',revision='T',cad_sha256='c',na=dict.fromkeys(('fit','flex','friction'),'x'),
+                  rules=[dict(id=k,kind='max',unit='N',limit=6) for k in 'uv']+[dict(id='both',kind='resultant',unit='N',limit=8,angle_deg=90,mode='simultaneous',components=['u','v'])])
+        for u,v,ok in ((4,5,False),(5,4,True)):
+            self.write([['hot','1','load',0,u,v]],'tick','u_N','v_N',revision='T',configuration='D')
+            text=(self.piece/'service.csv').read_text().replace(hashlib.sha256(b'cad').hexdigest(),'c')
+            (self.piece/'service.csv').write_text(text)
+            with patch.object(service,'joint_limits',return_value={'both':{'u':(5,False),'v':(4,False)}}):
+                if ok:
+                    service.evaluate(spec,self.piece/'service.csv')
+                else:
+                    with self.assertRaisesRegex(ValueError,'simultaneous'):
+                        service.evaluate(spec,self.piece/'service.csv')
 
     def test_unsigned_parent(self):
         (self.folder/'approval.json').unlink()
